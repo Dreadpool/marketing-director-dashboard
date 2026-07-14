@@ -4,7 +4,7 @@
 - Meta Ads: `~/workspace/sle/marketing/paid-ads/meta-ads/README.md`
 - Google Ads: `~/workspace/sle/marketing/paid-ads/google-ads/README.md`
 - BigQuery: `~/workspace/sle/analytics/bigquery-data-analysis/CLAUDE.md`
-- GA4: `~/workspace/sle/analytics/ga4-data-analysis/CLAUDE.md`
+- GA4: `~/workspace/sle/integrations/ga4/README.md`
 - SEO: `~/workspace/sle/marketing/seo/ranking-analysis/README.md`
 - Monthly Analytics: `~/workspace/sle/analytics/monthly-review/CLAUDE.md`
 
