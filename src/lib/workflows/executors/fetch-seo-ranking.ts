@@ -5,7 +5,8 @@
  * then computes aggregate change scores, visibility scores, tier
  * distributions, and biggest movers.
  *
- * Ported from: /Users/brady/workspace/sle/seo-analysis/scripts/seo_ranking_analysis.py
+ * Method: /Users/brady/workspace/sle/marketing/seo/ranking-analysis/README.md
+ * Retired Python source: /Users/brady/workspace/sle/marketing/seo/archive/retired-python-ranking-analysis/scripts/seo_ranking_analysis.py
  */
 
 import { google } from "googleapis";
