@@ -29,10 +29,10 @@ import type {
 const SHEET_ID = "1OfZyfmbGaSl8sygnuwJDYzP_eXMMhJukBHXqiz1NMAA";
 const OTR_CAP = 100;
 
-const TABS: Record<string, string> = {
-  sle: "Salt Lake Express",
-  charters: "SLE Charters",
-  nwsl: "Northwestern Stage Lines",
+const SITES: Record<string, { tabName: string; startYear: number }> = {
+  sle: { tabName: "Salt Lake Express", startYear: 2025 },
+  charters: { tabName: "SLE Charters", startYear: 2025 },
+  nwsl: { tabName: "Northwestern Stage Lines", startYear: 2026 },
 };
 
 const MONTH_NAMES = [
@@ -108,7 +108,7 @@ function getGscSiteUrls(): Record<string, string> {
   const raw = process.env.GSC_SITE_URLS;
   if (!raw) return {};
   const urls = raw.split(",").map((u) => u.trim());
-  const keys = Object.keys(TABS);
+  const keys = Object.keys(SITES);
   const result: Record<string, string> = {};
   for (let i = 0; i < Math.min(urls.length, keys.length); i++) {
     result[keys[i]] = urls[i];
@@ -253,6 +253,7 @@ type TabData = {
 async function fetchTabData(
   spreadsheets: SheetsClient,
   tabName: string,
+  startYear: number,
 ): Promise<TabData | null> {
   const result = await spreadsheets.values.get({
     spreadsheetId: SHEET_ID,
@@ -272,9 +273,9 @@ async function fetchTabData(
   }
   if (parsed.length === 0) return null;
 
-  // Assign years: first column starts at 2025 (when tracking began in this sheet).
+  // Assign years from each site's first tracked month.
   // Bump year when month index goes backward (e.g., Dec → Jan).
-  let year = 2025;
+  let year = startYear;
   let prevMonth = parsed[0].monthIndex;
   const monthCols: { colIdx: number; date: Date }[] = [];
   for (const p of parsed) {
@@ -443,15 +444,17 @@ export async function fetchSeoRanking(
   const missingSources: string[] = [];
 
   // Fetch all tabs in parallel
-  const tabEntries = Object.entries(TABS);
+  const tabEntries = Object.entries(SITES);
   const results = await Promise.allSettled(
-    tabEntries.map(([, tabName]) => fetchTabData(spreadsheets, tabName)),
+    tabEntries.map(([, site]) =>
+      fetchTabData(spreadsheets, site.tabName, site.startYear),
+    ),
   );
 
   const sites: SeoSiteData[] = [];
 
   for (let i = 0; i < tabEntries.length; i++) {
-    const [key, tabName] = tabEntries[i];
+    const [key, { tabName }] = tabEntries[i];
     const result = results[i];
 
     if (result.status === "rejected") {
@@ -520,7 +523,7 @@ export async function fetchSeoRanking(
 
     for (let i = 0; i < gscEntries.length; i++) {
       const [key] = gscEntries[i];
-      const tabName = TABS[key] ?? key;
+      const tabName = SITES[key]?.tabName ?? key;
       const sourceKey = `gsc_${key}`;
       const result = gscResults[i];
 
