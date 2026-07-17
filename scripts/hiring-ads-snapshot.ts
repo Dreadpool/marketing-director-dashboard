@@ -19,12 +19,13 @@ loadEnvConfig(process.cwd());
 const execFileAsync = promisify(execFile);
 
 const AUTOMATION_ID = "sle-hiring-ads-weekly-snapshot";
-const DEFAULT_AUTOMATION_HOME = path.join(
-  process.env.CODEX_HOME || path.join(process.env.HOME || "/Users/brady", ".codex"),
-  "automations",
-  AUTOMATION_ID,
-);
 const REPO_DIR = "/Users/brady/workspace/sle/marketing/marketing-director-dashboard";
+const DEFAULT_AUTOMATION_HOME = path.join(
+  REPO_DIR,
+  "automations",
+  "hiring-ads-weekly-snapshot",
+  "runtime",
+);
 const CODEX_BIN = "/Users/brady/.npm-global/bin/codex";
 const GWS_SLE = "/Users/brady/.agents/skills/gws/scripts/gws-sle";
 const VERCEL_BIN = "/Users/brady/.npm-global/bin/vercel";
@@ -128,7 +129,7 @@ async function writePrivateText(filePath: string, value: string): Promise<void> 
 }
 
 async function withLock<T>(automationHome: string, fn: () => Promise<T>): Promise<T> {
-  const lockDir = path.join(automationHome, "state", "run.lock");
+  const lockDir = path.join(automationHome, "run.lock");
   try {
     await mkdir(lockDir, { mode: 0o700 });
   } catch {
@@ -490,9 +491,8 @@ function summaryItemsToHtml(items: string[] | null, escapeHtml: (value: unknown)
 }
 
 async function ensureDirs(automationHome: string): Promise<void> {
-  await mkdir(path.join(automationHome, "outputs"), { recursive: true, mode: 0o700 });
+  await mkdir(path.join(automationHome, "runs"), { recursive: true, mode: 0o700 });
   await mkdir(path.join(automationHome, "logs"), { recursive: true, mode: 0o700 });
-  await mkdir(path.join(automationHome, "state"), { recursive: true, mode: 0o700 });
   await chmod(automationHome, 0o700);
 }
 
@@ -509,7 +509,7 @@ async function run(options: CliOptions): Promise<void> {
   } = await import("../src/lib/services/hiring-ads-snapshot");
 
   await ensureDirs(options.automationHome);
-  const statePath = path.join(options.automationHome, "state", "state.json");
+  const statePath = path.join(options.automationHome, "state.json");
   const state = await readState(statePath);
   const schedule = getPreviousMondaySunday(new Date());
   const due = shouldRunWeeklySnapshot(state, { force: options.force });
@@ -528,7 +528,7 @@ async function run(options: CliOptions): Promise<void> {
 
     const runDir = path.join(
       options.automationHome,
-      "outputs",
+      "runs",
       options.testRun ? `${schedule.periodKey}-test-${new Date().toISOString().replace(/[:.]/g, "-")}` : schedule.periodKey,
     );
     await mkdir(runDir, { recursive: true, mode: 0o700 });

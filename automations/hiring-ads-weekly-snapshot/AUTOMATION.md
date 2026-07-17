@@ -27,7 +27,7 @@ The scheduled command is:
 The wrapper loads the repository's `.env.local`, keeps Mountain Time explicit, prevents sleep during the run, and invokes only `scripts/hiring-ads-snapshot.ts` with:
 
 ```text
---automation-home /Users/brady/Library/Application Support/sle-hiring-ads-weekly-snapshot
+--automation-home /Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime
 ```
 
 For a no-send validation outside the normal window, use `run.sh --dry-run --force --skip-codex-summary`. `--force` bypasses the schedule and state gate, so never use it for a production send. A test email may use `--test-run` only with an explicitly approved test recipient and copied-recipient list.
@@ -53,10 +53,11 @@ For a no-send validation outside the normal window, use `run.sh --dry-run --forc
 
 ## Output
 
-- Private state and the run lock: `/Users/brady/Library/Application Support/sle-hiring-ads-weekly-snapshot/state/`
-- Private generated runs: `/Users/brady/Library/Application Support/sle-hiring-ads-weekly-snapshot/outputs/<report-period>/`
+- Private dedupe state: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/state.json`
+- Ephemeral run lock: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/run.lock/`
+- Private generated runs: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/runs/<report-period>/`
 - Each run can contain `report-data.json`, `full-report.html`, `email.html`, `email.txt`, `email.eml`, and a summary or error file.
-- Stable scheduler logs: `/Users/brady/Library/Logs/sle-hiring-ads-weekly-snapshot.out.log` and `/Users/brady/Library/Logs/sle-hiring-ads-weekly-snapshot.err.log`
+- Stable scheduler logs: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/logs/launchd.out.log` and `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/logs/launchd.err.log`
 - A successful live run publishes the full report, sends the canonical email, and prints JSON containing its status, subject, message ID, and run directory. The recipient list remains owned by the runner constants and must be included when a person reports the result.
 
 ## Safety
@@ -84,8 +85,11 @@ npm test -- src/lib/services/hiring-ads-snapshot.test.ts
 bash -n automations/hiring-ads-weekly-snapshot/run.sh
 ```
 
-Then run the no-send validation, confirm all output is under the Library runtime, and inspect its JSON and rendered files. Confirm the installed LaunchAgent resolves to this wrapper, writes to the two Library log files, wakes hourly and at login, and leaves the internal `America/Denver` gate in control. Confirm the Codex trigger is paused or archived before allowing a due-period live run.
+Then run the no-send validation, confirm all output is under the project-owned `runtime/`, and inspect its JSON and rendered files. Confirm the installed LaunchAgent resolves to this wrapper, writes to `runtime/logs/`, wakes hourly and at login, and leaves the internal `America/Denver` gate in control. Confirm the Codex trigger is paused or archived before allowing a due-period live run.
 
 ## State owner
 
-`/Users/brady/Library/Application Support/sle-hiring-ads-weekly-snapshot/state/state.json` is the canonical local dedupe state. Gmail sent mail is the second dedupe source. `launchd` owns wake and retry only; `scripts/hiring-ads-snapshot.ts` owns due-time, locking, dedupe, output, publication, recipients, and sending. The Codex automation diary is historical evidence only and is not an input.
+- Project owner and execution home: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot`.
+- Canonical local dedupe state: `runtime/state.json`; Gmail sent mail is the second dedupe source.
+- `launchd` owns wake and retry only. `scripts/hiring-ads-snapshot.ts` owns due-time, locking, dedupe, output, publication, recipients, and sending.
+- The historical Codex automation diary is evidence only and is not an input.

@@ -7,13 +7,12 @@ export CODEX_HOME="/Users/brady/.codex"
 export TZ="America/Denver"
 export PATH="/Users/brady/.npm-global/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-AUTOMATION_HOME="/Users/brady/Library/Application Support/sle-hiring-ads-weekly-snapshot"
-LOG_DIR="/Users/brady/Library/Logs"
 REPO_DIR="/Users/brady/workspace/sle/marketing/marketing-director-dashboard"
+AUTOMATION_HOME="${REPO_DIR}/automations/hiring-ads-weekly-snapshot/runtime"
 TSX_BIN="${REPO_DIR}/node_modules/.bin/tsx"
 
-mkdir -p "${AUTOMATION_HOME}/outputs" "${AUTOMATION_HOME}/state" "${LOG_DIR}"
-chmod 700 "${AUTOMATION_HOME}" "${AUTOMATION_HOME}/outputs" "${AUTOMATION_HOME}/state"
+mkdir -p "${AUTOMATION_HOME}/runs" "${AUTOMATION_HOME}/logs"
+chmod 700 "${AUTOMATION_HOME}" "${AUTOMATION_HOME}/runs" "${AUTOMATION_HOME}/logs"
 
 cd "${REPO_DIR}"
 
