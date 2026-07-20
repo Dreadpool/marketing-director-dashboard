@@ -18,7 +18,21 @@ function getAdAccount(): AdAccount {
   return new AdAccount(AD_ACCOUNT_ID);
 }
 
-/** Retry a function with exponential backoff on Meta rate limit errors. */
+function isRetryableError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = String((err as Error & { code?: string }).code ?? "").toUpperCase();
+  const message = err.message.toLowerCase();
+
+  return ["ETIMEDOUT", "ECONNRESET", "ESOCKETTIMEDOUT"].includes(code)
+    || message.includes("request limit reached")
+    || message.includes("too many calls")
+    || message.includes("rate limit")
+    || message.includes("socket hang up")
+    || message.includes("no response was received")
+    || (err as Error & { status?: number }).status === 429;
+}
+
+/** Retry a read request with exponential backoff on transient failures. */
 async function withRetry<T>(
   fn: () => Promise<T>,
   label: string,
@@ -28,24 +42,22 @@ async function withRetry<T>(
     try {
       return await fn();
     } catch (err) {
-      const isRateLimit =
-        err instanceof Error &&
-        (err.message.includes("request limit reached") ||
-          err.message.includes("too many calls") ||
-          err.message.includes("rate limit") ||
-          (err as { status?: number }).status === 429);
-
-      if (!isRateLimit || attempt === maxRetries) throw err;
+      if (!isRetryableError(err) || attempt === maxRetries) throw err;
 
       const delayMs = Math.min(5000 * 3 ** attempt, 60000);
       console.warn(
-        `[meta-ads] ${label}: rate limited, retrying in ${delayMs}ms (attempt ${attempt + 1}/${maxRetries})`,
+        `[meta-ads] ${label}: transient failure, retrying in ${delayMs}ms (attempt ${attempt + 1}/${maxRetries})`,
       );
       await new Promise((r) => setTimeout(r, delayMs));
     }
   }
   throw new Error("unreachable");
 }
+
+export const __metaAdsTest = {
+  isRetryableError,
+  withRetry,
+};
 
 function monthToDateRange(period: MonthPeriod): DateRange {
   const start = `${period.year}-${String(period.month).padStart(2, "0")}-01`;

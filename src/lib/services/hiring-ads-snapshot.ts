@@ -587,17 +587,27 @@ async function fetchMetaRecords(period: DateRange): Promise<{
   const fetchedAt = new Date().toISOString();
   const records: RawHiringRecord[] = [];
 
-  const [campaignResult, adSetResult, adResult, inventoryResult] = await Promise.allSettled([
-    getInsightsForDateRange(period),
-    getAdSetInsightsForDateRange(period),
-    getAdInsightsForDateRange(period),
-    getAdInventory(),
-  ]);
+  const campaignResult = await settleMetaRequest(
+    "campaign insights",
+    () => getInsightsForDateRange(period),
+  );
+  const adSetResult = await settleMetaRequest(
+    "ad set insights",
+    () => getAdSetInsightsForDateRange(period),
+  );
+  const adResult = await settleMetaRequest(
+    "ad insights",
+    () => getAdInsightsForDateRange(period),
+  );
+  const inventoryResult = await settleMetaRequest(
+    "ad inventory",
+    () => getAdInventory(),
+  );
 
-  const campaigns = campaignResult.status === "fulfilled" ? campaignResult.value : [];
-  const adsets = adSetResult.status === "fulfilled" ? adSetResult.value : [];
-  const ads = adResult.status === "fulfilled" ? adResult.value : [];
-  const inventory = inventoryResult.status === "fulfilled" ? inventoryResult.value : [];
+  const campaigns = campaignResult.result.status === "fulfilled" ? campaignResult.result.value : [];
+  const adsets = adSetResult.result.status === "fulfilled" ? adSetResult.result.value : [];
+  const ads = adResult.result.status === "fulfilled" ? adResult.result.value : [];
+  const inventory = inventoryResult.result.status === "fulfilled" ? inventoryResult.result.value : [];
 
   const campaignMetric = new Map(campaigns.map((row) => [row.campaign_id, row]));
   const adsetMetric = new Map(adsets.map((row) => [row.adset_id ?? "", row]));
@@ -670,9 +680,12 @@ async function fetchMetaRecords(period: DateRange): Promise<{
     });
   }
 
-  const failures = [campaignResult, adSetResult, adResult, inventoryResult]
-    .filter((result): result is PromiseRejectedResult => result.status === "rejected")
-    .map((result) => truncateMessage(result.reason));
+  const failures = summarizeMetaFailures([
+    campaignResult,
+    adSetResult,
+    adResult,
+    inventoryResult,
+  ]);
 
   return {
     records,
@@ -683,6 +696,45 @@ async function fetchMetaRecords(period: DateRange): Promise<{
       message: failures.length > 0 ? failures.join("; ") : undefined,
     },
   };
+}
+
+async function settleMetaRequest<T>(
+  label: string,
+  request: () => Promise<T>,
+): Promise<{ label: string; result: PromiseSettledResult<T> }> {
+  try {
+    return { label, result: { status: "fulfilled", value: await request() } };
+  } catch (reason) {
+    return { label, result: { status: "rejected", reason } };
+  }
+}
+
+function summarizeMetaFailures(
+  requests: Array<{ label: string; result: PromiseSettledResult<unknown> }>,
+): string[] {
+  const labelsByMessage = new Map<string, string[]>();
+
+  for (const request of requests) {
+    if (request.result.status !== "rejected") continue;
+    const message = truncateMessage(request.result.reason);
+    labelsByMessage.set(message, [...(labelsByMessage.get(message) ?? []), request.label]);
+  }
+
+  return [...labelsByMessage.entries()].map(
+    ([message, labels]) => `${labels.join(", ")}: ${message}`,
+  );
+}
+
+async function fetchMetaWindows(
+  weeklyPeriod: DateRange,
+  mtdPeriod: DateRange,
+): Promise<{
+  weekly: Awaited<ReturnType<typeof fetchMetaRecords>>;
+  mtd: Awaited<ReturnType<typeof fetchMetaRecords>>;
+}> {
+  const weekly = await fetchMetaRecords(weeklyPeriod);
+  const mtd = await fetchMetaRecords(mtdPeriod);
+  return { weekly, mtd };
 }
 
 function parseGwsJson(stdout: string): unknown {
@@ -823,7 +875,7 @@ async function fetchIndeedRows(): Promise<{
         rows: [],
         fetch: {
           source: "Indeed sheet",
-          status: "warning",
+          status: "error",
           fetchedAt,
           message: `Google Sheet was readable but empty. ${metadataNote}`,
         },
@@ -837,7 +889,7 @@ async function fetchIndeedRows(): Promise<{
         rows: [],
         fetch: {
           source: "Indeed sheet",
-          status: "warning",
+          status: "error",
           fetchedAt,
           message: `Greg's sheet is missing expected columns: ${missingHeaders.join(", ")}. ${metadataNote}`,
         },
@@ -892,7 +944,7 @@ async function fetchIndeedRows(): Promise<{
       rows: [],
       fetch: {
         source: "Indeed sheet",
-        status: "warning",
+        status: "error",
         fetchedAt,
         message: `Could not read Greg's Indeed spend sheet: ${truncateMessage(err)}`,
       },
@@ -984,8 +1036,25 @@ export const __hiringAdsSnapshotTest = {
   aggregateRows,
   buildGoogleRecords,
   detectMarket,
+  fetchMetaWindows,
   hasDriverHiringIntent,
 };
+
+const PLATFORM_API_SOURCES = new Set<HiringReportSource>([
+  "Google Ads",
+  "Meta Ads",
+  "Google Ads MTD",
+  "Meta Ads MTD",
+]);
+
+export function getBlockingHiringSourceFailures(
+  fetches: HiringSourceFetch[],
+): HiringSourceFetch[] {
+  return fetches.filter((fetch) => (
+    fetch.status === "error"
+    || (fetch.status === "warning" && PLATFORM_API_SOURCES.has(fetch.source))
+  ));
+}
 
 function buildUnmapped(records: RawHiringRecord[]): UnmappedHiringAd[] {
   return records
@@ -1044,12 +1113,11 @@ export async function collectHiringAdSnapshot(
   const now = options.now ?? new Date();
   const schedule = getPreviousMondaySunday(now);
   const mtdSchedule = getMonthToDatePeriod(now);
-  const [googleResult, metaResult, googleMtdResult, metaMtdResult, indeedResult] = await Promise.allSettled([
+  const [googleResult, googleMtdResult, indeedResult, metaWindowsResult] = await Promise.allSettled([
     fetchGoogleRecords(schedule.period),
-    fetchMetaRecords(schedule.period),
     fetchGoogleRecords(mtdSchedule.period),
-    fetchMetaRecords(mtdSchedule.period),
     fetchIndeedRows(),
+    fetchMetaWindows(schedule.period, mtdSchedule.period),
   ]);
 
   const records: RawHiringRecord[] = [];
@@ -1070,15 +1138,15 @@ export async function collectHiringAdSnapshot(
     });
   }
 
-  if (metaResult.status === "fulfilled") {
-    records.push(...metaResult.value.records);
-    sourceFetches.push(metaResult.value.fetch);
+  if (metaWindowsResult.status === "fulfilled") {
+    records.push(...metaWindowsResult.value.weekly.records);
+    sourceFetches.push(metaWindowsResult.value.weekly.fetch);
   } else {
     sourceFetches.push({
       source: "Meta Ads",
       status: "error",
       fetchedAt: new Date().toISOString(),
-      message: truncateMessage(metaResult.reason),
+      message: truncateMessage(metaWindowsResult.reason),
     });
   }
 
@@ -1101,20 +1169,20 @@ export async function collectHiringAdSnapshot(
     sourceFetches.push({ ...fetch, source: "Google Ads MTD" });
   }
 
-  if (metaMtdResult.status === "fulfilled") {
-    mtdRecords.push(...metaMtdResult.value.records);
-    mtdFetches.push(metaMtdResult.value.fetch);
+  if (metaWindowsResult.status === "fulfilled") {
+    mtdRecords.push(...metaWindowsResult.value.mtd.records);
+    mtdFetches.push(metaWindowsResult.value.mtd.fetch);
     sourceFetches.push({
-      ...metaMtdResult.value.fetch,
+      ...metaWindowsResult.value.mtd.fetch,
       source: "Meta Ads MTD",
-      message: metaMtdResult.value.fetch.message ?? `Month-to-date window: ${mtdSchedule.label}.`,
+      message: metaWindowsResult.value.mtd.fetch.message ?? `Month-to-date window: ${mtdSchedule.label}.`,
     });
   } else {
     const fetch: HiringSourceFetch = {
       source: "Meta Ads",
       status: "error",
       fetchedAt: new Date().toISOString(),
-      message: truncateMessage(metaMtdResult.reason),
+      message: truncateMessage(metaWindowsResult.reason),
     };
     mtdFetches.push(fetch);
     sourceFetches.push({ ...fetch, source: "Meta Ads MTD" });

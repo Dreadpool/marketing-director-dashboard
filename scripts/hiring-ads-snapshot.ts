@@ -60,6 +60,9 @@ type State = {
   lastDraftMessageId?: string;
   lastDraftAt?: string;
   lastDraftSubject?: string;
+  lastSourceBlockedPeriodKey?: string;
+  lastSourceBlockedAt?: string;
+  lastSourceBlockedMessage?: string;
 };
 
 function parseArgs(): { command: string; options: CliOptions } {
@@ -500,6 +503,7 @@ async function run(options: CliOptions): Promise<void> {
   const {
     collectHiringAdSnapshot,
     escapeHtml,
+    getBlockingHiringSourceFailures,
     getPreviousMondaySunday,
     renderHiringAdsEmail,
     renderHiringAdsEml,
@@ -539,6 +543,31 @@ async function run(options: CliOptions): Promise<void> {
     });
     const dataPath = path.join(runDir, "report-data.json");
     await writePrivateJson(dataPath, snapshot);
+
+    const blockingFailures = getBlockingHiringSourceFailures(snapshot.sourceFetches);
+    if (blockingFailures.length > 0) {
+      const sourceMessage = blockingFailures
+        .map((failure) => `${failure.source}: ${failure.message ?? failure.status}`)
+        .join("; ");
+      await writePrivateText(path.join(runDir, "source-error.txt"), sourceMessage);
+
+      if (!options.dryRun && !options.testRun) {
+        if (refreshedState.lastSourceBlockedPeriodKey !== schedule.periodKey) {
+          await notify(
+            "Hiring ads report delayed",
+            `Required data is incomplete for ${schedule.periodKey}. The hourly runner will retry.`,
+          );
+        }
+        await writePrivateJson(statePath, {
+          ...refreshedState,
+          lastSourceBlockedPeriodKey: schedule.periodKey,
+          lastSourceBlockedAt: new Date().toISOString(),
+          lastSourceBlockedMessage: sourceMessage,
+        });
+      }
+
+      throw new Error(`Hiring ads report not sent because required data is incomplete: ${sourceMessage}`);
+    }
 
     let codexItems: string[] | null = null;
     if (!options.skipCodexSummary) {
