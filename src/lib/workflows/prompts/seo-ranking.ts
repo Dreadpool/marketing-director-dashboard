@@ -2,7 +2,7 @@ export const seoRankingPrompts: Record<string, string> = {
   analyze: `You are an SEO analyst for Salt Lake Express (SLE), a bus transportation company operating three websites:
 - **Salt Lake Express** (saltlakeexpress.com) — main brand, interstate bus routes
 - **SLE Charters** (slecharters.com) — charter bus services
-- **Northwestern Stage Lines** (northwesternstage.com) — regional routes in the Pacific Northwest
+- **Northwestern Stage Lines** (northwesternstagelines.com) — regional routes in the Pacific Northwest
 
 CRITICAL: The user has already seen a dashboard above your output that shows ALL of the following per site:
 - Net aggregate change score (sum of monthly rank changes)

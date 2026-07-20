@@ -657,13 +657,13 @@ Ensure `GSC_SITE_URLS` is NOT set in `.env.local`. Navigate to `/workflows/seo-r
 
 Add service account to GSC properties:
 1. Go to https://search.google.com/search-console
-2. For each property (saltlakeexpress.com, slecharters.com, northwesternstage.com):
+2. For each property (saltlakeexpress.com, slecharters.com, northwesternstagelines.com):
    - Settings → Users and permissions → Add user
    - Email: `bigquery-analysis-sa@jovial-root-443516-a7.iam.gserviceaccount.com`
    - Permission: Restricted (read-only)
 3. Add to `.env.local`:
 ```
-GSC_SITE_URLS=sc-domain:saltlakeexpress.com,sc-domain:slecharters.com,sc-domain:northwesternstage.com
+GSC_SITE_URLS=sc-domain:saltlakeexpress.com,sc-domain:slecharters.com,sc-domain:northwesternstagelines.com
 ```
 
 - [ ] **Step 5: Test with GSC**

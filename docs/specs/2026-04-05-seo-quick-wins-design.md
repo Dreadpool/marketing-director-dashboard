@@ -25,7 +25,7 @@ The `fetchSeoRanking` executor gains GSC as a second data source alongside Googl
 
 **Environment variable**:
 ```
-GSC_SITE_URLS=sc-domain:saltlakeexpress.com,sc-domain:slecharters.com,sc-domain:northwesternstage.com
+GSC_SITE_URLS=sc-domain:saltlakeexpress.com,sc-domain:slecharters.com,sc-domain:northwesternstagelines.com
 ```
 Comma-separated list of GSC property URLs. Maps to site keys (`sle`, `charters`, `nwsl`) by order (same order as the `TABS` constant in the executor).
 
