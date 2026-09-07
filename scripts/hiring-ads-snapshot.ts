@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import {
@@ -26,7 +26,6 @@ const DEFAULT_AUTOMATION_HOME = path.join(
   "hiring-ads-weekly-snapshot",
   "runtime",
 );
-const CODEX_BIN = "/Users/brady/.npm-global/bin/codex";
 const GWS_SLE = "/Users/brady/.agents/skills/gws/scripts/gws-sle";
 const VERCEL_BIN = "/Users/brady/.npm-global/bin/vercel";
 const SHARE_ARTIFACTS_DIR = "/Users/brady/workspace/references/share-artifacts";
@@ -44,7 +43,6 @@ type CliOptions = {
   automationHome: string;
   force: boolean;
   dryRun: boolean;
-  skipCodexSummary: boolean;
   renderPreviewDir: string | null;
   to: string;
   cc: string;
@@ -72,7 +70,6 @@ function parseArgs(): { command: string; options: CliOptions } {
     automationHome: DEFAULT_AUTOMATION_HOME,
     force: false,
     dryRun: false,
-    skipCodexSummary: false,
     renderPreviewDir: null,
     to: TO,
     cc: CC,
@@ -87,8 +84,6 @@ function parseArgs(): { command: string; options: CliOptions } {
       options.force = true;
     } else if (arg === "--dry-run") {
       options.dryRun = true;
-    } else if (arg === "--skip-codex-summary") {
-      options.skipCodexSummary = true;
     } else if (arg === "--preview-dir") {
       options.renderPreviewDir = args[++i];
     } else if (arg === "--to") {
@@ -97,9 +92,14 @@ function parseArgs(): { command: string; options: CliOptions } {
       options.cc = args[++i] ?? "";
     } else if (arg === "--test-run") {
       options.testRun = true;
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
     }
   }
 
+  if (options.force && !options.dryRun && !options.testRun) {
+    throw new Error("--force requires --dry-run or an explicitly requested --test-run");
+  }
   return { command, options };
 }
 
@@ -355,144 +355,6 @@ async function notify(title: string, message: string): Promise<void> {
   }
 }
 
-function codexSummaryPrompt(reportDataJson: string): string {
-  return [
-    "You summarize a weekly Salt Lake Express hiring ads report.",
-    "Return 2-4 plain-text bullet lines only. No Markdown symbols, no HTML.",
-    "Do not invent numbers. Use only facts present in the JSON.",
-    "Format money as dollars and cents, for example $333.69, not raw decimal JSON values.",
-    "Mention active markets, needs-review items, unmapped hiring ads, and source failures if present.",
-    "",
-    reportDataJson,
-  ].join("\n");
-}
-
-function runWithInput(
-  command: string,
-  args: string[],
-  input: string,
-  timeoutMs: number,
-): Promise<{ stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: REPO_DIR,
-      env: cleanProcessEnv(),
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    const timeout = setTimeout(() => {
-      child.kill("SIGTERM");
-      reject(new Error(`${command} timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk;
-    });
-    child.on("error", (err) => {
-      clearTimeout(timeout);
-      reject(err);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timeout);
-      if (code === 0) {
-        resolve({ stdout, stderr });
-      } else {
-        reject(new Error(`${command} exited ${code}: ${stderr.slice(0, 1200)}`));
-      }
-    });
-    child.stdin.end(input);
-  });
-}
-
-function extractCodexAgentMessage(raw: string): string | null {
-  let lastMessage: string | null = null;
-  for (const line of raw.split(/\r?\n/)) {
-    if (!line.trim().startsWith("{")) continue;
-    try {
-      const event = JSON.parse(line) as {
-        type?: string;
-        item?: { type?: string; text?: string };
-      };
-      if (event.type === "item.completed" && event.item?.type === "agent_message") {
-        lastMessage = event.item.text ?? null;
-      }
-    } catch {
-      // Codex may print non-JSON warnings before JSONL events.
-    }
-  }
-  return lastMessage;
-}
-
-async function runCodexSummary(reportDataPath: string, runDir: string): Promise<string[] | null> {
-  const authPath = "/Users/brady/.codex/auth.json";
-  if (!(await exists(CODEX_BIN)) || !(await exists(authPath))) return null;
-
-  await execFileAsync(CODEX_BIN, ["login", "status"], {
-    env: cleanProcessEnv(),
-    timeout: 30000,
-    maxBuffer: 1024 * 1024,
-  });
-
-  const preflight = await runWithInput(
-    CODEX_BIN,
-    [
-      "exec",
-      "--sandbox",
-      "read-only",
-      "--cd",
-      REPO_DIR,
-      "--json",
-      "--color",
-      "never",
-      "-",
-    ],
-    "Reply with OK only.",
-    120000,
-  );
-
-  const preflightOutput = `${preflight.stdout}\n${preflight.stderr}`;
-  const check = extractCodexAgentMessage(preflightOutput) ?? preflightOutput.trim();
-  if (!/\bOK\.?\b/i.test(check)) return null;
-
-  const reportDataJson = await readFile(reportDataPath, "utf8");
-  const summary = await runWithInput(
-    CODEX_BIN,
-    [
-      "exec",
-      "--sandbox",
-      "read-only",
-      "--cd",
-      REPO_DIR,
-      "--json",
-      "--color",
-      "never",
-      "-",
-    ],
-    codexSummaryPrompt(reportDataJson),
-    180000,
-  );
-
-  const summaryOutput = `${summary.stdout}\n${summary.stderr}`;
-  const raw = extractCodexAgentMessage(summaryOutput) ?? summaryOutput;
-  await writePrivateText(path.join(runDir, "codex-summary.txt"), raw);
-  return raw
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^[-*]\s*/, "").trim())
-    .filter(Boolean)
-    .slice(0, 4);
-}
-
-function summaryItemsToHtml(items: string[] | null, escapeHtml: (value: unknown) => string): string | undefined {
-  if (!items || items.length === 0) return undefined;
-  return `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
-}
-
 async function ensureDirs(automationHome: string): Promise<void> {
   await mkdir(path.join(automationHome, "runs"), { recursive: true, mode: 0o700 });
   await mkdir(path.join(automationHome, "logs"), { recursive: true, mode: 0o700 });
@@ -502,7 +364,6 @@ async function ensureDirs(automationHome: string): Promise<void> {
 async function run(options: CliOptions): Promise<void> {
   const {
     collectHiringAdSnapshot,
-    escapeHtml,
     getBlockingHiringSourceFailures,
     getPreviousMondaySunday,
     renderHiringAdsEmail,
@@ -533,7 +394,7 @@ async function run(options: CliOptions): Promise<void> {
     const runDir = path.join(
       options.automationHome,
       "runs",
-      options.testRun ? `${schedule.periodKey}-test-${new Date().toISOString().replace(/[:.]/g, "-")}` : schedule.periodKey,
+      options.dryRun || options.testRun ? `${schedule.periodKey}-${options.dryRun ? "preview" : "test"}-${new Date().toISOString().replace(/[:.]/g, "-")}` : schedule.periodKey,
     );
     await mkdir(runDir, { recursive: true, mode: 0o700 });
 
@@ -569,20 +430,7 @@ async function run(options: CliOptions): Promise<void> {
       throw new Error(`Hiring ads report not sent because required data is incomplete: ${sourceMessage}`);
     }
 
-    let codexItems: string[] | null = null;
-    if (!options.skipCodexSummary) {
-      try {
-        codexItems = await runCodexSummary(dataPath, runDir);
-      } catch (err) {
-        await writePrivateText(path.join(runDir, "codex-summary-error.txt"), String(err).slice(0, 1200));
-      }
-    }
-
-    const aiSummaryHtml = summaryItemsToHtml(codexItems, escapeHtml);
-    const fullReportHtml = renderHiringAdsFullReport(snapshot, aiSummaryHtml);
-    if (!options.dryRun) {
-      await publishFullReport(fullReportHtml, publication);
-    }
+    const fullReportHtml = renderHiringAdsFullReport(snapshot);
     const emailHtml = renderHiringAdsEmail(snapshot);
     const emailText = renderHiringAdsText(snapshot);
     const subject = `${options.testRun ? "[TEST] " : ""}Weekly ${snapshot.reportPosition.toLowerCase()} hiring ads snapshot - ${snapshot.reportPeriodLabel}`;
@@ -610,7 +458,7 @@ async function run(options: CliOptions): Promise<void> {
     });
     await writePrivateText(emlPath, rawEmail);
 
-    const sentId = options.force || options.testRun ? null : await searchSentMail(subject).catch(() => null);
+    const sentId = options.dryRun || options.testRun ? null : await searchSentMail(subject);
     if (sentId) {
       await writePrivateJson(statePath, {
         ...refreshedState,
@@ -623,6 +471,9 @@ async function run(options: CliOptions): Promise<void> {
       return;
     }
 
+    if (!options.dryRun) {
+      await publishFullReport(fullReportHtml, publication);
+    }
     const sendResult = await sendEmail({
       rawMessage: rawEmail,
       dryRun: options.dryRun,
@@ -630,10 +481,10 @@ async function run(options: CliOptions): Promise<void> {
     });
 
     if (sendResult.sent || options.dryRun) {
-      if (options.testRun) {
+      if (options.testRun || options.dryRun) {
         console.log(JSON.stringify({
           status: options.dryRun ? "dry-run" : sendResult.sent ? "sent" : "drafted",
-          testRun: true,
+          testRun: options.testRun,
           subject,
           messageId: sendResult.messageId,
           recipients: { to: options.to, cc: options.cc },
@@ -643,9 +494,9 @@ async function run(options: CliOptions): Promise<void> {
       }
       await writePrivateJson(statePath, {
         ...refreshedState,
-        lastSuccessPeriodKey: options.dryRun ? refreshedState.lastSuccessPeriodKey : schedule.periodKey,
+        lastSuccessPeriodKey: schedule.periodKey,
         lastSentMessageId: sendResult.messageId ?? refreshedState.lastSentMessageId,
-        lastSuccessAt: options.dryRun ? refreshedState.lastSuccessAt : new Date().toISOString(),
+        lastSuccessAt: new Date().toISOString(),
         lastSubject: subject,
       });
       console.log(JSON.stringify({

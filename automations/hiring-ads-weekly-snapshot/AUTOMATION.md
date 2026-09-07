@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Send Salt Lake Express's weekly driver-hiring ad report from the dashboard's canonical, tested runner. The report compares Indeed and Google economics, identifies delivery problems, and links to the full report without changing any ad account.
+Send Salt Lake Express's weekly driver-hiring ad report from the dashboard's canonical, tested runner. The report shows weekly Google ad-group delivery and current settings, keeps Indeed monthly results separate, and links to the full report without changing any ad account.
 
 `launchd` is the sole trigger owner. It wakes the wrapper hourly and at login so a sleeping or powered-off Mac can catch up. The TypeScript runner, not `launchd`, decides whether the previous Monday-Sunday report is due: after Monday 9:00 AM in `America/Denver`, once per report period. The duplicate Codex schedule must remain paused or archived after cutover.
 
@@ -30,33 +30,51 @@ The wrapper loads the repository's `.env.local`, keeps Mountain Time explicit, p
 --automation-home /Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime
 ```
 
-For a no-send validation outside the normal window, use `run.sh --dry-run --force --skip-codex-summary`. `--force` bypasses the schedule and state gate, so never use it for a production send. A test email may use `--test-run` only with an explicitly approved test recipient and copied-recipient list.
+For a no-send validation outside the normal window, use `run.sh --dry-run --force`. Production sends reject `--force`. A test email may use `--test-run` only with an explicitly approved test recipient and copied-recipient list. Neither dry runs nor test runs update weekly sent state.
 
-## Locked report behavior
+## Report behavior (revised September 7, 2026)
 
-- A live email starts with KPI cards in this order: Indeed spend, Indeed CPA, Google spend, Google CPA. It does not start with an AI summary, executive summary, or action block. A non-live preview may show a preview notice first.
-- Google CPA stays blank until Google has real application attribution. Do not substitute CPC or add a note beside the blank value.
-- The market economics table compares spend, clicks, CPC, applications, and CPA for Indeed and Google in separate columns. Google applications and CPA stay blank until attribution exists. Do not use filler such as "Same metrics per channel."
+- Google comes first: one row per actual campaign/ad-group ID, current name, on/off switches, weekly spend, impressions, clicks, and cost per click. Enabled rows show current physical campaign coverage. The full report separates campaign regions/radii and exclusions from ad-group location interests. No invented city rows or shared market-economics table.
+- Google applications and cost per application are not tracked. Do not imply zero applications or compare weekly Google totals against monthly Indeed totals.
+- Indeed has its own monthly table by company, city, and state from the sheet. Include every driver-hiring location in the requested monthly tab. Never merge Indeed with Google markets or substitute an older month. A missing Indeed tab is shown as unavailable and does not block the Google report.
+- Read all rows in columns A:AF. Preserve sheet location codes even when state or company is missing; retain rows with no city as “Location not entered.” Blank or invalid metrics are unavailable, not zero; a combined total is unavailable if any contributing row is missing that metric. Only open/closed/paused sheet values determine job status; other values are unknown, not closed. Sheet status does not prove sponsored ads are enabled.
 - Do not blend Google and Meta into one metric. The email may carry a short factual Meta status note; detailed Meta diagnostics belong in the full report.
-- The weekly Google table uses operational labels such as `Review`, `Delivering`, and `Inactive`, never editorial labels such as `tiny sample`.
-- `Needs attention` comes after the economics and weekly Google tables.
-- The email body contains deterministic metrics, tables, the data-limit note, and the full-report link. Generated prose may appear only in the full report, never in the email body.
+- “On (settings)” requires both campaign and ad group enabled. A campaign pause overrides an enabled group. Removed and unknown switches remain distinct. Paused or removed groups retain historical spend. Google delivery eligibility is reported separately; enabled settings do not guarantee delivery.
+- Campaign LOCATION and PROXIMITY criteria define physical coverage. DMA means television market region, not city limits. AI Max ad-group LOCATION criteria are locations of interest, not independent physical boundaries. Names never prove geography. Current settings are not represented as last week's settings.
+- Fixed checks verify resolved locations, positive campaign coverage, Presence-only matching, switch status, and explicit Google delivery restrictions. The two approved groups get an exact 50-mile center/unit check, requiring their approved parent campaign and no additional targets or exclusions. An enabled new group without approved shop coverage is flagged for review; it is not assumed wrong or silently certified.
+- Both email and full report are deterministic. There is no AI summary, copy analysis, or general claim that all targeting is correct.
 
-## Locked classification behavior
+## Google roster and identity
 
-- Google has no separate Northwestern customer account. Read SLE customer `771-666-9181` and classify its campaigns and ad groups.
-- Google `S | Hiring / WA` maps to Omak, WA. Google `S | Hiring / ID` maps to Pocatello, ID.
+- This report reads SLE customer `7716669181`, USD, America/Denver, which holds the five reviewed hiring groups, including Spokane. The separate Northwestern Google account is outside this report's scope. Reject an unexpected account, currency, or timezone.
+- Discover names, statuses, and location criteria directly from the API. Never translate generic WA or ID groups into cities. Identity is campaign ID plus ad-group ID, never a name or description.
 - Enabled with no spend, impressions, or clicks is not active delivery.
-- Always show the three core markets: Omak, WA; St. George, UT; and Pocatello, ID.
-- Add another market only when a driver-hiring ad delivered during the report period. An old, paused, or enabled-without-delivery ad does not add a market.
+- Keep campaigns `23506774948` (UT/ID) and `24043574614` (WASH) in scope even when paused or renamed. Discover additional campaigns with the word Hiring in their name, including new paused campaigns. Add a stable campaign ID when a new campaign must survive renaming. New named driver groups appear automatically; no city list is used to generate rows.
+- Continuity checks require the five known group IDs to be present in Google's inventory. Missing inventory blocks sending; an explicitly removed known group remains visible as removed. Known IDs are a completeness check, not a source of synthetic market rows.
+- Suppress dormant generic duplicates such as ID and WA. Include them, removed groups, and older campaigns if they have delivery during the reporting period, so recorded spend is not lost.
+- Non-driver hiring groups and non-hiring campaigns stay excluded. Multiple location criteria never duplicate or divide an ad group's spend.
+- Fetch every Google results page. Weekly and monthly campaign totals must reconcile with ad-group spend, impressions, and clicks before sending. Duplicate metrics, malformed metrics, partial queries, or missing inventory block the report. The full report itemizes excluded groups and their spend; reported plus excluded spend must equal all scoped campaign spend.
+- Meta metrics are counted at the ad level only. Never assign a campaign/ad-set total to each ad or add parent totals to child totals. Parent spend must reconcile with ad-level results within two cents; incomplete required sources block sending.
+- Roster rules: `src/lib/services/hiring-google-groups.ts`. Collection: `src/lib/services/hiring-ads-snapshot.ts`. Rendering: `src/lib/services/hiring-snapshot-render.ts`.
 - Omak and Pocatello Meta sales ad sets are ticket-sales ads, not hiring ads, and must stay excluded.
+
+## Approved Google physical coverage
+
+Approved September 7, 2026. These checks certify only the saved physical circle and Presence setting, not copy, keywords, location-interest choices, or resident-level delivery.
+
+| Ad group | Group ID | Parent campaign | Required circle |
+|---|---|---|---|
+| Salt Lake City | 197915916605 | 23506774948 | 50 miles around 700 Fulton St, Salt Lake City, UT 84104; latitude 40.753466, longitude -111.963574 |
+| Spokane | 199165553660 | 24043574614 | 50 miles around 4611 S Ben Franklin Ln, Spokane, WA 99224; latitude 47.612414, longitude -117.507099 |
+
+Allow a coordinate serialization tolerance of 10 microdegrees (about one meter). Miles and kilometers are not interchangeable. No extra positive targets or exclusions are approved. Omak, Pocatello, and St. George are currently paused and share their parent campaign's coverage; the report must not imply those cities have independent shop-radius coverage. Adding a market to the report is automatic; approving new physical coverage requires Brady's decision and a tested rule update.
 
 ## Output
 
 - Private dedupe state: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/state.json`
 - Ephemeral run lock: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/run.lock/`
 - Private generated runs: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/runs/<report-period>/`
-- Each run can contain `report-data.json`, `full-report.html`, `email.html`, `email.txt`, `email.eml`, and a summary or error file.
+- Each run can contain `report-data.json` (including Google accounting checks), `full-report.html`, `email.html`, `email.txt`, `email.eml`, and an error file.
 - Stable scheduler logs: `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/logs/launchd.out.log` and `/Users/brady/workspace/sle/marketing/marketing-director-dashboard/automations/hiring-ads-weekly-snapshot/runtime/logs/launchd.err.log`
 - A successful live run publishes the full report, sends the canonical email, and prints JSON containing its status, subject, message ID, and run directory. The recipient list remains owned by the runner constants and must be included when a person reports the result.
 
@@ -66,8 +84,8 @@ For a no-send validation outside the normal window, use `run.sh --dry-run --forc
 - Use the repository's existing local environment and credential paths. Never print, copy, or persist secret values.
 - Use only the canonical runner and renderer. Do not hand-build HTML, invent metrics, replace classification logic, or bypass validation.
 - Do not stage or commit generated reports, state, logs, or credentials.
-- Normal dedupe has two layers: private state and Gmail sent-mail lookup. Preserve both. Never delete or reset state to force a send.
-- A dry run must not publish, email, or mark the report period sent. A test run must not update weekly sent state.
+- Normal dedupe has two layers: private state and Gmail sent-mail lookup. Preserve both. A failed Gmail lookup blocks publication and sending; it is not treated as “no match.” Never delete or reset state to force a send.
+- A dry run must not publish, email, or modify sent state. Dry runs use a timestamped preview directory and never overwrite a previously sent report. A test run must not update weekly sent state.
 
 ## Outcomes
 
@@ -81,7 +99,8 @@ For a no-send validation outside the normal window, use `run.sh --dry-run --forc
 Before a trigger or runtime cutover:
 
 ```bash
-npm test -- src/lib/services/hiring-ads-snapshot.test.ts
+npm test
+npm run build
 bash -n automations/hiring-ads-weekly-snapshot/run.sh
 ```
 

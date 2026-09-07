@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  type HiringAdSnapshot,
   __hiringAdsSnapshotTest,
   escapeHtml,
+  getBlockingHiringSourceFailures,
   getMonthToDatePeriod,
   getPreviousMondaySunday,
   renderHiringAdsEmail,
@@ -54,254 +56,83 @@ describe("hiring ads snapshot scheduling", () => {
   });
 });
 
+describe("hiring ads snapshot Indeed sheet tabs", () => {
+  it("uses the report month's MM-YYYY tab first", () => {
+    const ranges = __hiringAdsSnapshotTest.indeedSheetRangesForPeriod({
+      start: "2026-07-01",
+      end: "2026-07-14",
+    });
+
+    expect(ranges[0]).toEqual({
+      label: "07-2026",
+      range: "'07-2026'!A:AF",
+      legacy: false,
+    });
+  });
+
+  it("does not substitute a stale legacy tab when the report month is missing", () => {
+    const ranges = __hiringAdsSnapshotTest.indeedSheetRangesForPeriod({
+      start: "2026-07-01",
+      end: "2026-07-14",
+    });
+
+    expect(ranges).toHaveLength(1);
+  });
+});
+
 describe("hiring ads snapshot rendering", () => {
+  const preview = () => typeOnlyPreviewSnapshot(new Date("2026-09-07T16:00:00Z"));
+  const live = (): HiringAdSnapshot => ({ ...preview(), sourceFetches: [
+    { source: "Google Ads" as const, status: "ok" as const, fetchedAt: "2026-09-07T16:00:00Z" },
+    { source: "Google Ads MTD" as const, status: "ok" as const, fetchedAt: "2026-09-07T16:00:00Z" },
+    { source: "Indeed sheet" as const, status: "ok" as const, fetchedAt: "2026-09-07T16:00:00Z" },
+  ] });
   it("escapes untrusted ad-platform text", () => {
-    expect(escapeHtml("<script>alert('x')</script>")).toBe(
-      "&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;",
-    );
+    expect(escapeHtml("<script>alert('x')</script>")).toBe("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;");
   });
-
-  it("renders preview email without fake performance numbers", () => {
-    const html = renderHiringAdsEmail(typeOnlyPreviewSnapshot(new Date("2026-06-18T12:00:00.000Z")));
-
+  it("renders a Gmail-safe preview without fake cities or performance numbers", () => {
+    const html = renderHiringAdsEmail(preview());
     expect(html).toContain("Preview only");
-    expect(html).toContain("Pending");
-    expect(html).toContain("Live ad-platform data has not been fetched yet.");
-    expect(html).not.toContain("$457.91");
-    expect(html).not.toContain("3,052");
-  });
-
-  it("renders email as a Gmail-safe HTML fragment", () => {
-    const html = renderHiringAdsEmail(typeOnlyPreviewSnapshot(new Date("2026-06-18T12:00:00.000Z")));
-
-    expect(html).not.toContain("<style");
-    expect(html).not.toContain("<html");
-    expect(html).not.toContain("<body");
+    expect(html).not.toContain("$0.00");
+    expect(html).not.toContain("Omak");
+    expect(html).not.toMatch(/<style|<html|<body/);
     expect(html).toContain("style=");
   });
-
-  it("renders one market coverage section instead of duplicating active markets", () => {
-    const snapshot = {
-      ...typeOnlyPreviewSnapshot(new Date("2026-06-18T12:00:00.000Z")),
-      activeMarkets: ["St. George, UT", "Pocatello, ID"],
-      actionSummary: [
-        "Omak, WA needs review. St. George, UT and Pocatello, ID have active hiring ads.",
-      ],
-      sourceFetches: [
-        {
-          source: "Google Ads" as const,
-          status: "ok" as const,
-          fetchedAt: "2026-06-18T12:00:00.000Z",
-        },
-        {
-          source: "Meta Ads" as const,
-          status: "ok" as const,
-          fetchedAt: "2026-06-18T12:00:00.000Z",
-        },
-      ],
-      rows: [
-        {
-          market: "Omak, WA",
-          platform: "Google Ads" as const,
-          status: "Needs review" as const,
-          reason: "enabled_no_delivery" as const,
-          spend: 0,
-          impressions: 0,
-          clicks: 0,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Enabled but no delivery.",
-          sourceIds: ["ad:omak"],
-        },
-        {
-          market: "Omak, WA",
-          platform: "Meta Ads" as const,
-          status: "Inactive" as const,
-          reason: "inactive_no_delivery" as const,
-          spend: 0,
-          impressions: 0,
-          clicks: 0,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Inactive.",
-          sourceIds: ["meta:omak"],
-        },
-        {
-          market: "St. George, UT",
-          platform: "Google Ads" as const,
-          status: "Active" as const,
-          reason: "active_delivery" as const,
-          spend: 136.61,
-          impressions: 2136,
-          clicks: 181,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Active.",
-          sourceIds: ["ad:stg"],
-        },
-        {
-          market: "Pocatello, ID",
-          platform: "Google Ads" as const,
-          status: "Active" as const,
-          reason: "active_delivery" as const,
-          spend: 26.83,
-          impressions: 28,
-          clicks: 3,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Active.",
-          sourceIds: ["ad:poc"],
-        },
-      ],
-      mtdRows: [
-        {
-          market: "Omak, WA",
-          platform: "Google Ads" as const,
-          status: "Needs review" as const,
-          reason: "enabled_no_delivery" as const,
-          spend: 0,
-          impressions: 0,
-          clicks: 0,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Enabled but no delivery.",
-          sourceIds: ["ad:omak"],
-        },
-        {
-          market: "Omak, WA",
-          platform: "Meta Ads" as const,
-          status: "Inactive" as const,
-          reason: "inactive_no_delivery" as const,
-          spend: 0,
-          impressions: 0,
-          clicks: 0,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Inactive.",
-          sourceIds: ["meta:omak"],
-        },
-        {
-          market: "St. George, UT",
-          platform: "Google Ads" as const,
-          status: "Active" as const,
-          reason: "active_delivery" as const,
-          spend: 136.61,
-          impressions: 2136,
-          clicks: 181,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Active.",
-          sourceIds: ["ad:stg"],
-        },
-        {
-          market: "Pocatello, ID",
-          platform: "Google Ads" as const,
-          status: "Active" as const,
-          reason: "active_delivery" as const,
-          spend: 26.83,
-          impressions: 28,
-          clicks: 3,
-          hiringConversionRate: "Not tracked" as const,
-          notes: "Active.",
-          sourceIds: ["ad:poc"],
-        },
-      ],
-    };
-
+  it("separates current settings from weekly delivery and Indeed's own markets", () => {
+    const snapshot = live();
+snapshot.rows = [{ market: "Boise <script>", platform: "Google Ads", status: "Active", reason: "active_delivery", spend: 25, impressions: 100, clicks: 5, hiringConversionRate: "Not tracked", notes: "", sourceIds: ["a"], google: { campaignId: "1", campaignName: "S | Hiring", adGroupId: "a", adGroupName: "Boise", currentState: "Ad group paused", locationInterests: ["Boise (city)"], presence: "Presence", deliveryStatus: "Paused", coverageCheck: "No approved rule", campaignTargets: ["Boise (DMA region)"], issues: [] } }];
+    snapshot.indeedRows = [{ market: "Missoula, MT", company: "NWL", platform: "Indeed", jobType: "Driver", status: "Active", periodLabel: "Sep 2026", spend: 60, impressions: 100, clicks: 20, applyStarts: 8, applications: 4, sourceRows: 1, notes: "" }];
     const html = renderHiringAdsEmail(snapshot);
+    expect(html).toContain("Ad group paused");
+    expect(html).toContain("Delivered during week");
+    expect(renderHiringAdsFullReport(snapshot)).toContain("Boise (DMA region)");
+    expect(html).toContain("Missoula, MT");
+    expect(html).toContain("$15.00");
+    expect(html).toContain("Boise &lt;script&gt;");
+    expect(html).not.toContain("Market economics");
+    expect(html).not.toContain("Needs attention");
+    expect(html).not.toContain("<script>");
     const text = renderHiringAdsText(snapshot);
-
-    expect(html).toContain("Market economics");
-    expect(html).toContain("Weekly Google check");
-    expect(html).toContain("Google MTD");
-    expect(html).toContain("Indeed MTD");
-    expect(html).toContain("Google CPA");
-    expect(html).toContain("Google is enabled but had no weekly delivery.");
-    expect(html).toContain("Spend: <strong>$136.61</strong>");
-    expect(html).toContain("Clicks: 181 · CPC: $0.75");
-    expect(html).toContain("Delivering");
-    expect(html).toContain("Meta is not currently running in these requested markets.");
-    expect(html).toContain("Data limits");
-    expect(html).not.toContain("Same metrics per channel");
-    expect(html).not.toContain("Month-to-date channel economics first");
-    expect(html).not.toContain("Indeed active");
-    expect(html).not.toContain("Google/Meta");
-    expect(html).not.toContain("Tiny sample");
-    expect(html).not.toContain("Not tracked");
-    expect(html).not.toContain("Active hiring markets");
-    expect(html).not.toContain("Core and active markets");
-    expect(text).toContain("Weekly Driver Hiring Ads Snapshot");
-    expect(text).toContain("Market economics:");
-    expect(text).toContain("Weekly Google check:");
-    expect(text).toContain("Google CPA:");
-    expect(text).toContain("CPC $0.75");
-    expect(text).toContain("Status Delivering");
-    expect(text).toContain("CPA means cost per completed application.");
-    expect(text.indexOf("Indeed spend:")).toBeLessThan(text.indexOf("Indeed CPA:"));
-    expect(text.indexOf("Indeed CPA:")).toBeLessThan(text.indexOf("Google spend:"));
-    expect(text.indexOf("Google spend:")).toBeLessThan(text.indexOf("Google CPA:"));
-    expect(text).not.toContain("Google/Meta");
-    expect(text).not.toContain("Tiny sample");
-    expect(text).not.toContain("Active hiring markets:");
-    expect(text).not.toContain("Core and active markets:");
+    expect(text).toContain("Missoula, MT / NWL");
+    expect(text).toContain("Off (Ad group paused) now; Delivered during week");
+    expect(renderHiringAdsFullReport(snapshot)).not.toContain("Optional AI commentary");
+    expect(html).not.toContain("Optional AI commentary");
   });
-
-  it("renders the Indeed comparison where application counts exist", () => {
-    const snapshot = {
-      ...typeOnlyPreviewSnapshot(new Date("2026-06-18T12:00:00.000Z")),
-      sourceFetches: [
-        {
-          source: "Google Ads" as const,
-          status: "ok" as const,
-          fetchedAt: "2026-06-18T12:00:00.000Z",
-        },
-        {
-          source: "Meta Ads" as const,
-          status: "ok" as const,
-          fetchedAt: "2026-06-18T12:00:00.000Z",
-        },
-        {
-          source: "Indeed sheet" as const,
-          status: "ok" as const,
-          fetchedAt: "2026-06-18T12:00:00.000Z",
-        },
-      ],
-      indeedRows: [
-        {
-          market: "Omak, WA",
-          platform: "Indeed" as const,
-          jobType: "Driver",
-          status: "Active" as const,
-          periodLabel: "Current month from Greg's Indeed sheet",
-          spend: 372.82,
-          impressions: 1432,
-          clicks: 129,
-          applyStarts: 28,
-          applications: 25,
-          company: "Northwestern Stagelines",
-          sourceRows: 1,
-          notes: "Indeed current-month totals. This does not use the weekly Google/Meta report window.",
-        },
-      ],
-    };
-
-    const email = renderHiringAdsEmail(snapshot);
-    const fullReport = renderHiringAdsFullReport(snapshot);
-    const text = renderHiringAdsText(snapshot);
-
-    expect(email).toContain("Market economics");
-    expect(email).toContain("Indeed CPA");
-    expect(email).toContain("$14.91");
-    expect(email).toContain("Google CPA");
-    expect(email.indexOf("Indeed spend")).toBeLessThan(email.indexOf("Indeed CPA"));
-    expect(email.indexOf("Indeed CPA")).toBeLessThan(email.indexOf("Google spend"));
-    expect(email.indexOf("Google spend")).toBeLessThan(email.indexOf("Google CPA"));
-    expect(email).not.toContain("Same metrics per channel");
-    expect(email).not.toContain("Google/Meta");
-    expect(fullReport).toContain("Month-To-Date Channel Economics");
-    expect(fullReport).toContain("Indeed Current-Month Comparison");
-    expect(fullReport).toContain("Northwestern Stagelines");
-    expect(fullReport).toContain("$14.91");
-    expect(fullReport).toContain("CPA is cost per application");
-    expect(text).toContain("Market economics:");
-    expect(text).toContain("Indeed MTD: Spend $372.82");
-    expect(text).toContain("CPA $14.91");
-    expect(text).not.toContain("Google/Meta");
+  it("shows source failures as unavailable, never zero spend", () => {
+    const snapshot = live();
+    snapshot.sourceFetches[0] = { source: "Google Ads", status: "error", fetchedAt: snapshot.generatedAt, message: "API unavailable" };
+    const html = renderHiringAdsEmail(snapshot);
+    expect(html).toContain("API unavailable");
+    expect(html).toContain("Unavailable");
+    expect(html).not.toContain("Weekly spend: <strong style=\"color:#0f172a;\">$0.00");
   });
-
+  it("keeps a missing Indeed month nonblocking and does not substitute prior-month data", () => {
+    const snapshot = live();
+    snapshot.sourceFetches[2] = { source: "Indeed sheet", status: "error", fetchedAt: snapshot.generatedAt, message: "Monthly tab 09-2026 missing" };
+    expect(getBlockingHiringSourceFailures(snapshot.sourceFetches)).toEqual([]);
+    expect(renderHiringAdsEmail(snapshot)).toContain("Monthly tab 09-2026 missing");
+    expect(renderHiringAdsText(snapshot)).toContain("Indeed spend: Unavailable");
+  });
   it("renders raw email with plain-text fallback, HTML, and attachment", () => {
     const snapshot = typeOnlyPreviewSnapshot(new Date("2026-06-18T12:00:00.000Z"));
     const eml = renderHiringAdsEml({
@@ -348,192 +179,34 @@ describe("hiring ads snapshot rendering", () => {
     expect(eml).not.toContain("Content-Disposition: attachment");
   });
 
-  it("shows unknown mapped spend and clicks when a platform fetch fails", () => {
-    const snapshot = {
-      ...typeOnlyPreviewSnapshot(new Date("2026-06-18T12:00:00.000Z")),
-      sourceFetches: [
-        {
-          source: "Google Ads" as const,
-          status: "error" as const,
-          fetchedAt: "2026-06-18T12:00:00.000Z",
-          message: "API unavailable",
-        },
-      ],
-      rows: [
-        {
-          market: "Omak, WA",
-          platform: "Google Ads" as const,
-          status: "Needs review" as const,
-          reason: "fetch_failed" as const,
-          spend: null,
-          impressions: null,
-          clicks: null,
-          hiringConversionRate: "Unknown" as const,
-          notes: "Google Ads fetch failed: API unavailable",
-          sourceIds: [],
-        },
-      ],
-    };
+});
 
-    const text = renderHiringAdsText(snapshot);
-
-    expect(text).toContain("Google spend: Unknown");
-    expect(text).toContain("Omak, WA: Spend Unknown, Shown Unknown, Clicks Unknown, CPC Unknown, Status Review.");
-    expect(text).toContain("Google Ads: API unavailable");
-    expect(text).not.toContain("Google spend: $0");
-    expect(text).not.toContain("Google/Meta");
+describe("platform-specific location naming", () => {
+  it("does not translate generic Google state abbreviations into cities", () => {
+    expect(__hiringAdsSnapshotTest.detectMarket("S | Hiring / WA")).toBeNull();
+    expect(__hiringAdsSnapshotTest.detectMarket("S | Hiring / ID")).toBeNull();
   });
-
-  it("keeps confidently detected active hiring markets outside the requested list", () => {
-    const rows = __hiringAdsSnapshotTest.aggregateRows([
-      {
-        platform: "Google Ads",
-        market: "Boise, ID",
-        name: "Boise Driver Hiring",
-        entityStatus: "ENABLED",
-        eligible: true,
-        spend: 12.34,
-        impressions: 456,
-        clicks: 7,
-        destinationUrl: "https://example.com/apply",
-        sourceId: "ad:boise",
-        notes: ["Matched by ad text."],
-      },
-    ], [
-      {
-        source: "Google Ads",
-        status: "ok",
-        fetchedAt: "2026-06-18T12:00:00.000Z",
-      },
-      {
-        source: "Meta Ads",
-        status: "ok",
-        fetchedAt: "2026-06-18T12:00:00.000Z",
-      },
-    ]);
-
-    expect(rows.some((row) => row.market === "Boise, ID" && row.platform === "Google Ads" && row.status === "Active")).toBe(true);
-    expect(rows.some((row) => row.market === "Boise, ID" && row.platform === "Meta Ads" && row.status === "Inactive")).toBe(true);
+  it("preserves Indeed's own city and state", () => {
+    expect(__hiringAdsSnapshotTest.cityMarket("Missoula", "MT")).toBe("Missoula, MT");
+    expect(__hiringAdsSnapshotTest.cityMarket("St. George", "Utah")).toBe("St. George, UT");
+    expect(__hiringAdsSnapshotTest.cityMarket("BOI", "")).toBe("BOI");
+    expect(__hiringAdsSnapshotTest.cityMarket("SLC", "")).toBe("SLC");
   });
-
-  it("does not add inactive non-requested markets to the weekly report", () => {
-    const rows = __hiringAdsSnapshotTest.aggregateRows([
-      {
-        platform: "Google Ads",
-        market: "Boise, ID",
-        name: "Boise Driver Hiring",
-        entityStatus: "ENABLED",
-        eligible: true,
-        spend: 0,
-        impressions: 0,
-        clicks: 0,
-        destinationUrl: "https://example.com/apply",
-        sourceId: "ad:boise",
-        notes: ["Enabled but no delivery."],
-      },
-    ], [
-      {
-        source: "Google Ads",
-        status: "ok",
-        fetchedAt: "2026-06-18T12:00:00.000Z",
-      },
-      {
-        source: "Meta Ads",
-        status: "ok",
-        fetchedAt: "2026-06-18T12:00:00.000Z",
-      },
-    ]);
-
-    expect(rows.some((row) => row.market === "Boise, ID")).toBe(false);
-    expect(rows.some((row) => row.market === "Omak, WA")).toBe(true);
-    expect(rows.some((row) => row.market === "St. George, UT")).toBe(true);
-    expect(rows.some((row) => row.market === "Pocatello, ID")).toBe(true);
+  it("distinguishes blank Indeed metrics from explicit zeros and preserves missing totals", () => {
+    expect(__hiringAdsSnapshotTest.sheetMetric("")).toBeNull();
+    expect(__hiringAdsSnapshotTest.sheetMetric("pending")).toBeNull();
+    expect(__hiringAdsSnapshotTest.sheetMetric("$0.00")).toBe(0);
+    expect(__hiringAdsSnapshotTest.sheetMetric("1,230")).toBe(1230);
+    const row = { market: "BOI", company: "Unknown", platform: "Indeed" as const, jobType: "Driver", status: "Active" as const, periodLabel: "September", spend: null, impressions: null, clicks: null, applyStarts: null, applications: null, sourceRows: 1, notes: "" };
+    const combined = __hiringAdsSnapshotTest.aggregateIndeedRows([row, { ...row, spend: 10 }]);
+    expect(combined[0].spend).toBeNull();
+    const snapshot = typeOnlyPreviewSnapshot();
+    snapshot.indeedRows = combined;
+    expect(renderHiringAdsEmail(snapshot)).toContain("BOI");
+    expect(renderHiringAdsEmail(snapshot)).not.toContain("$0.00");
   });
-
-  it("detects known hiring-market city names without state abbreviations", () => {
-    expect(__hiringAdsSnapshotTest.detectMarket("Hiring Campaign / Great Falls Drivers")).toBe("Great Falls, MT");
-    expect(__hiringAdsSnapshotTest.detectMarket("SLE-Hiring-SLC / Salt Lake City - M")).toBe("Salt Lake City, UT");
-    expect(__hiringAdsSnapshotTest.detectMarket("Drivers Wanted Rexburg Aug Sep Oct")).toBe("Rexburg, ID");
-    expect(__hiringAdsSnapshotTest.detectMarket("S | Hiring / WA / Drive For Northwest Stagelines")).toBe("Omak, WA");
-    expect(__hiringAdsSnapshotTest.detectMarket("S | Hiring / ID / Drive For Salt Lake Express")).toBe("Pocatello, ID");
-    expect(__hiringAdsSnapshotTest.detectMarket("Salt Lake Express is hiring drivers")).toBe(null);
-    expect(__hiringAdsSnapshotTest.detectMarket("All Hiring ID drivers")).toBe(null);
-  });
-
-  it("keeps the weekly report scoped to driver hiring", () => {
-    expect(__hiringAdsSnapshotTest.hasDriverHiringIntent("All Hiring / Customer Service Jobs")).toBe(false);
-    expect(__hiringAdsSnapshotTest.hasDriverHiringIntent("All Hiring / CDL Driver Jobs")).toBe(true);
-    expect(__hiringAdsSnapshotTest.hasDriverHiringIntent("S | Hiring / WA / Drive For Northwest Stagelines")).toBe(true);
-  });
-
-  it("uses Google ad rows over campaign rows to avoid double-counting mixed-market campaigns", () => {
-    const records = __hiringAdsSnapshotTest.buildGoogleRecords([
-      {
-        campaign: {
-          id: "23506774948",
-          name: "S | Hiring | UT/ID",
-          status: "ENABLED",
-        },
-        metrics: {
-          costMicros: "41670000",
-          impressions: "63",
-          clicks: "8",
-        },
-      },
-    ], [
-      {
-        campaign: {
-          id: "23506774948",
-          name: "S | Hiring | UT/ID",
-          status: "ENABLED",
-        },
-        adGroup: {
-          name: "St. George",
-          status: "ENABLED",
-        },
-        adGroupAd: {
-          status: "ENABLED",
-          ad: { id: "805165305520" },
-        },
-        metrics: {
-          costMicros: "14840000",
-          impressions: "35",
-          clicks: "5",
-        },
-      },
-      {
-        campaign: {
-          id: "23506774948",
-          name: "S | Hiring | UT/ID",
-          status: "ENABLED",
-        },
-        adGroup: {
-          name: "ID",
-          status: "ENABLED",
-        },
-        adGroupAd: {
-          status: "ENABLED",
-          ad: { id: "794502836796" },
-        },
-        metrics: {
-          costMicros: "26830000",
-          impressions: "28",
-          clicks: "3",
-        },
-      },
-    ]);
-
-    expect(records).toHaveLength(2);
-    expect(records.some((record) => record.sourceId === "campaign:23506774948")).toBe(false);
-    expect(records).toContainEqual(expect.objectContaining({
-      market: "St. George, UT",
-      sourceId: "ad:805165305520",
-      spend: 14.84,
-    }));
-    expect(records).toContainEqual(expect.objectContaining({
-      market: "Pocatello, ID",
-      sourceId: "ad:794502836796",
-      spend: 26.83,
-    }));
+  it("keeps non-driver and ticket-sales ads out of driver reporting", () => {
+    expect(__hiringAdsSnapshotTest.hasDriverHiringIntent("Mechanic job apply now")).toBe(false);
+    expect(__hiringAdsSnapshotTest.hasDriverHiringIntent("CDL driver hiring")).toBe(true);
   });
 });
