@@ -161,7 +161,8 @@ snapshot.rows = [{ market: "Boise <script>", platform: "Google Ads", status: "Ac
     const snapshot = live();
     snapshot.sourceFetches[2] = { source: "Indeed sheet", status: "error", fetchedAt: snapshot.generatedAt, message: "Monthly tab 09-2026 missing" };
     expect(getBlockingHiringSourceFailures(snapshot.sourceFetches)).toEqual([]);
-    expect(renderHiringAdsEmail(snapshot)).toContain("Monthly tab 09-2026 missing");
+    expect(renderHiringAdsEmail(snapshot)).toContain("September 2026 sheet could not be read");
+    expect(renderHiringAdsFullReport(snapshot)).toContain("Monthly tab 09-2026 missing");
     expect(renderHiringAdsText(snapshot)).toContain("Indeed spend: Unavailable");
   });
   it("renders raw email with plain-text fallback, HTML, and attachment", () => {
@@ -233,6 +234,7 @@ describe("platform-specific location naming", () => {
     expect(combined[0].spend).toBeNull();
     const snapshot = typeOnlyPreviewSnapshot();
     snapshot.indeedRows = combined;
+    snapshot.sourceFetches = [{ source: "Indeed sheet", status: "ok", fetchedAt: snapshot.generatedAt }];
     expect(renderHiringAdsEmail(snapshot)).toContain("BOI");
     expect(renderHiringAdsEmail(snapshot)).not.toContain("$0.00");
   });

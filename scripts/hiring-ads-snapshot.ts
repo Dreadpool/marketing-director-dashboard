@@ -47,6 +47,7 @@ type CliOptions = {
   to: string;
   cc: string;
   testRun: boolean;
+  correction: boolean;
 };
 
 type State = {
@@ -74,6 +75,7 @@ function parseArgs(): { command: string; options: CliOptions } {
     to: TO,
     cc: CC,
     testRun: false,
+    correction: false,
   };
 
   for (let i = 0; i < args.length; i += 1) {
@@ -92,6 +94,8 @@ function parseArgs(): { command: string; options: CliOptions } {
       options.cc = args[++i] ?? "";
     } else if (arg === "--test-run") {
       options.testRun = true;
+    } else if (arg === "--correction") {
+      options.correction = true;
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
@@ -100,6 +104,7 @@ function parseArgs(): { command: string; options: CliOptions } {
   if (options.force && !options.dryRun && !options.testRun) {
     throw new Error("--force requires --dry-run or an explicitly requested --test-run");
   }
+  if (options.correction && options.testRun) throw new Error("A correction is not a test run");
   return { command, options };
 }
 
@@ -184,6 +189,10 @@ async function publishFullReport(html: string, publication: { filePath: string; 
     timeout: 300000,
     maxBuffer: 1024 * 1024 * 4,
   });
+  const response = await fetch(publication.url, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok || (await response.text()) !== html) {
+    throw new Error("Published hiring report did not match the validated HTML; email not sent");
+  }
   return publication.url;
 }
 
@@ -220,7 +229,7 @@ async function searchSentMail(subject: string): Promise<string | null> {
   try {
     return firstMessageId(JSON.parse(stdout));
   } catch {
-    return null;
+    throw new Error("Gmail sent-mail lookup returned invalid JSON");
   }
 }
 
@@ -268,7 +277,7 @@ async function sendEmail(args: {
         sent: false,
         messageId: null,
         draft: false,
-        error: `send failed: ${String(sendErr).slice(0, 300)}; draft already exists for this report period`,
+        error: `send failed: ${String(sendErr).slice(0, 300)}; automatic draft retry disabled`,
       };
     }
 
@@ -374,9 +383,18 @@ async function run(options: CliOptions): Promise<void> {
   } = await import("../src/lib/services/hiring-ads-snapshot");
 
   await ensureDirs(options.automationHome);
-  const statePath = path.join(options.automationHome, "state.json");
-  const state = await readState(statePath);
   const schedule = getPreviousMondaySunday(new Date());
+  const weeklyStatePath = path.join(options.automationHome, "state.json");
+  if (options.correction) {
+    const weeklyState = await readState(weeklyStatePath);
+    if (weeklyState.lastSuccessPeriodKey !== schedule.periodKey) {
+      throw new Error("A correction requires an already-sent weekly report for this period");
+    }
+  }
+  const statePath = options.correction
+    ? path.join(options.automationHome, `correction-${schedule.periodKey}.json`)
+    : weeklyStatePath;
+  const state = await readState(statePath);
   const due = shouldRunWeeklySnapshot(state, { force: options.force });
   if (!due.shouldRun) {
     console.log(JSON.stringify({ status: "skipped", reason: due.reason, periodKey: due.periodKey }));
@@ -394,7 +412,7 @@ async function run(options: CliOptions): Promise<void> {
     const runDir = path.join(
       options.automationHome,
       "runs",
-      options.dryRun || options.testRun ? `${schedule.periodKey}-${options.dryRun ? "preview" : "test"}-${new Date().toISOString().replace(/[:.]/g, "-")}` : schedule.periodKey,
+      options.dryRun || options.testRun || options.correction ? `${schedule.periodKey}-${options.dryRun ? "preview" : options.correction ? "correction" : "test"}-${new Date().toISOString().replace(/[:.]/g, "-")}` : schedule.periodKey,
     );
     await mkdir(runDir, { recursive: true, mode: 0o700 });
 
@@ -431,9 +449,10 @@ async function run(options: CliOptions): Promise<void> {
     }
 
     const fullReportHtml = renderHiringAdsFullReport(snapshot);
-    const emailHtml = renderHiringAdsEmail(snapshot);
-    const emailText = renderHiringAdsText(snapshot);
-    const subject = `${options.testRun ? "[TEST] " : ""}Weekly ${snapshot.reportPosition.toLowerCase()} hiring ads snapshot - ${snapshot.reportPeriodLabel}`;
+    const correctionNote = "This updated snapshot replaces the earlier report for this week. It shows current Google ad-group status and campaign coverage. Indeed is reported separately.";
+    const emailHtml = (options.correction ? `<p style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;max-width:600px;">${correctionNote}</p>` : "") + renderHiringAdsEmail(snapshot);
+    const emailText = (options.correction ? `${correctionNote}\n\n` : "") + renderHiringAdsText(snapshot);
+    const subject = `${options.testRun ? "[TEST] " : options.correction ? "[Updated] " : ""}Weekly ${snapshot.reportPosition.toLowerCase()} hiring ads snapshot - ${snapshot.reportPeriodLabel}`;
     const fullReportPath = path.join(runDir, "full-report.html");
     const emailPath = path.join(runDir, "email.html");
     const emailTextPath = path.join(runDir, "email.txt");
@@ -477,7 +496,7 @@ async function run(options: CliOptions): Promise<void> {
     const sendResult = await sendEmail({
       rawMessage: rawEmail,
       dryRun: options.dryRun,
-      allowDraftFallback: refreshedState.lastDraftPeriodKey !== schedule.periodKey,
+      allowDraftFallback: !options.correction && refreshedState.lastDraftPeriodKey !== schedule.periodKey,
     });
 
     if (sendResult.sent || options.dryRun) {

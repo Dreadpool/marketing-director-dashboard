@@ -33,6 +33,8 @@ export type HiringSourceFetch = {
   status: "ok" | "warning" | "error" | "skipped";
   fetchedAt: string;
   message?: string;
+  modifiedAt?: string;
+  freshnessWarning?: string;
 };
 
 export type HiringPlatformRow = {
@@ -868,6 +870,8 @@ async function fetchIndeedRows(period: DateRange): Promise<{
         source: "Indeed sheet",
         status: warnings.length > 0 ? "warning" : "ok",
         fetchedAt,
+        modifiedAt: metadata.modifiedTime,
+        freshnessWarning: staleWarning ?? undefined,
         message: `Read ${rows.length} ${REPORT_POSITION.toLowerCase()} rows from Weekly Report_Hiring Spend / ${selectedRange.label}. ${metadataNote}${warnings.length > 0 ? ` ${warnings.join(" ")}` : ""}`,
       },
     };

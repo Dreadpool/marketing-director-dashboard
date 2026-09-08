@@ -1,6 +1,7 @@
 import type {
   HiringAdSnapshot,
   HiringPlatformRow,
+  IndeedComparisonRow,
 } from "./hiring-ads-snapshot";
 
 const esc = (value: unknown) =>
@@ -66,9 +67,61 @@ function table(headers: string[], rows: string[][]): string {
 }
 
 // Keep the email's comparison columns narrow; supporting details span the row.
-function emailTable(headers: string[], rows: { cells: string[]; detail: string }[], widths?: number[]): string {
+function emailTable(headers: string[], rows: { cells: string[]; detail: string }[], widths?: number[], numeric = false): string {
   const compactCell = "padding:12px 6px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;";
-  return `<table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.5;"><thead><tr>${headers.map((h, i) => `<th scope="col" style="${compactCell}${widths ? `width:${widths[i]}%;` : ""}padding-bottom:12px;background:#f6f9fc;color:#475569;font-size:11px;">${esc(h)}</th>`).join("")}</tr></thead>${rows.map((row) => `<tbody><tr>${row.cells.map((c) => `<td style="${compactCell}">${c}</td>`).join("")}</tr><tr><td colspan="${headers.length}" style="padding:0 6px 14px;border-bottom:1px solid #e2e8f0;${small}overflow-wrap:anywhere;">${row.detail}</td></tr></tbody>`).join("")}</table>`;
+  return `<table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.5;"><thead><tr>${headers.map((h, i) => `<th scope="col" style="${compactCell}text-align:${numeric && i > 0 ? "right" : "left"};${widths ? `width:${widths[i]}%;` : ""}padding-bottom:12px;background:#f6f9fc;color:#475569;font-size:11px;">${esc(h)}</th>`).join("")}</tr></thead>${rows.map((row) => `<tbody><tr>${row.cells.map((c, i) => `<td style="${compactCell}text-align:${numeric && i > 0 ? "right" : "left"};">${c}</td>`).join("")}</tr><tr><td colspan="${headers.length}" style="padding:0 6px 14px;border-bottom:1px solid #e2e8f0;${small}overflow-wrap:anywhere;">${row.detail}</td></tr></tbody>`).join("")}</table>`;
+}
+
+
+function indeedSummary(snapshot: HiringAdSnapshot) {
+  const source = snapshot.sourceFetches.find((f) => f.source === "Indeed sheet");
+  const rows = !source || source.status === "error" || source.status === "skipped" ? [] : snapshot.indeedRows;
+  const location = (r: IndeedComparisonRow) => r.company === "Unknown" ? r.market : `${r.market} / ${r.company}`;
+  const statuses = [
+    ["Active", "Jobs marked open"],
+    ["Inactive", "Jobs marked closed or paused"],
+    ["Needs review", "Job status unknown"],
+  ].flatMap(([status, label]) => {
+    const names = rows.filter((r) => r.status === status).map(location);
+    return names.length ? [`${label}: ${names.join(", ")}`] : [];
+  });
+  const hasMetrics = rows.some((r) => [r.spend, r.clicks, r.applications, r.impressions, r.applyStarts].some((v) => v !== null));
+  const notice = !source || source.status === "skipped"
+    ? "Preview only: no live Indeed data fetched."
+    : source.status === "error"
+      ? `The ${monthLabel(snapshot)} sheet could not be read. Indeed results and job status are unavailable. See the full report for details.`
+      : !rows.length
+        ? "No driver jobs are listed in this month's Indeed sheet."
+        : !hasMetrics
+          ? `${monthLabel(snapshot)} spend, clicks, and applications are unavailable from the sheet.`
+          : "";
+  const modified = source?.modifiedAt && Number.isFinite(Date.parse(source.modifiedAt))
+    ? new Date(source.modifiedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: snapshot.timeZone })
+    : null;
+  return { rows, statuses, hasMetrics, notice, modified, freshness: source?.freshnessWarning, location };
+}
+
+function indeedEmail(snapshot: HiringAdSnapshot): string {
+  const summary = indeedSummary(snapshot);
+  const total = (key: "spend" | "clicks" | "applications") =>
+    summary.rows.some((r) => r[key] === null) ? null : summary.rows.reduce((n, r) => n + (r[key] ?? 0), 0);
+  const cpa = (spend: number | null, applications: number | null) =>
+    spend === null || applications === null ? "Unavailable" : applications === 0 ? "N/A" : money(spend / applications);
+  const cells = (label: string, spend: number | null, applications: number | null, clicks: number | null) =>
+    [`<strong>${esc(label)}</strong><div style="${small}">${esc(count(clicks))} clicks</div>`, esc(money(spend)), esc(count(applications)), esc(cpa(spend, applications))];
+  return `<h2 style="font-size:17px;margin:26px 0 6px;">Indeed</h2>
+    <p style="${small}margin:0 0 20px;">${esc(monthLabel(snapshot))}${summary.modified ? ` &middot; Sheet updated ${esc(summary.modified)}` : " &middot; Sheet update date unavailable"}</p>
+    ${summary.statuses.map((line) => `<p style="font-size:13px;line-height:1.6;margin:0 0 16px;">${esc(line)}</p>`).join("")}
+    ${summary.notice ? `<p style="font-size:13px;line-height:1.6;">${esc(summary.notice)}</p>` : ""}
+    ${summary.hasMetrics ? emailTable(["Location", "Spend", "Applications", "Cost per application"], [
+      ...summary.rows.map((r) => ({
+        cells: cells(summary.location(r), r.spend, r.applications, r.clicks),
+        detail: [r.impressions !== null ? `Impressions: ${esc(count(r.impressions))}` : "", r.applyStarts !== null ? `Apply starts: ${esc(count(r.applyStarts))}` : ""].filter(Boolean).join(" &middot; "),
+      })),
+      { cells: cells("Total", total("spend"), total("applications"), total("clicks")), detail: "" },
+    ], undefined, true) : ""}
+    ${summary.freshness ? `<p style="${small}">${esc(summary.freshness)}</p>` : ""}
+    <p style="${small}margin:18px 0 0;">Open jobs do not confirm that paid ads are running.</p>`;
 }
 
 function sourceNote(snapshot: HiringAdSnapshot, source: string): string {
@@ -139,34 +192,9 @@ export function snapshotEmail(snapshot: HiringAdSnapshot): string {
         [30, 24, 26, 20],
       )}
       <p style="${small}">Google month to date (${esc(snapshot.mtdReportPeriodLabel)}, includes today, partial): ${esc(sourceNote(snapshot, "Google Ads MTD") ? "Unavailable" : money(sum(snapshot.mtdRows.filter((r) => r.platform === "Google Ads"))))}. ${google.filter((r) => mtd.has(r.sourceIds[0])).length ? "Per-group monthly totals are in the full report." : ""}</p>
-      <h2 style="font-size:17px;margin:26px 0 6px;">Indeed</h2>
-      <p style="${small}margin-top:0;">Monthly sheet: ${esc(monthLabel(snapshot))}. All driver-hiring locations from the sheet.</p>
-      ${sourceNote(snapshot, "Indeed sheet") ? `<p style="${small}">${esc(sourceNote(snapshot, "Indeed sheet"))}</p>` : ""}
-      ${
-        snapshot.indeedRows.length
-          ? emailTable(
-              [
-                "Sheet location",
-                "Monthly results",
-              ],
-              snapshot.indeedRows.map((r) => ({
-                cells: [
-                  `<strong>${esc(r.market)}</strong><div style="${small}">${esc(r.company === "Unknown" ? "Company not entered" : r.company)}<br>${r.status === "Active" ? "Sheet: job open" : r.status === "Inactive" ? "Sheet: job closed/paused" : "Sheet: job status unknown"}</div>`,
-                  `Spend: ${esc(money(r.spend))}<br>Clicks: ${esc(count(r.clicks))}<br>Applications: ${esc(count(r.applications))}`,
-                ],
-                detail: `Cost per application: ${esc(
-                  r.applications === null || r.spend === null
-                    ? "Unavailable"
-                    : r.applications
-                      ? money(ratio(r.spend, r.applications))
-                      : "N/A",
-                )}`,
-              })),
-            )
-          : `<p style="${small}">Indeed metrics: Unavailable.</p>`
-      }
+      <p style="${small}">Paused markets share their parent campaign\'s coverage. Check that coverage before turning them on. New ad groups appear automatically; shop coverage approval is separate.</p>
       ${issues.length ? `<h2 style="font-size:16px;margin:24px 0 8px;">Configuration checks</h2>${issues.map((issue) => `<p style="font-size:13px;color:#92400e;line-height:1.5;">${esc(issue)}</p>`).join("")}` : ""}
-      <p style="${small}">Paused markets share their parent campaign's coverage. Check that coverage before turning them on. New ad groups appear automatically; shop coverage approval is separate.</p>
+      ${indeedEmail(snapshot)}
       <p style="${small}margin-top:24px;">${esc(limits)}</p>
       ${reportUrl ? `<a href="${esc(reportUrl)}" style="display:inline-block;background:#1e6fad;color:white;padding:12px 16px;text-decoration:none;border-radius:6px;">Open full report</a>` : `<p style="${small}">The full HTML report is attached in this dry run.</p>`}
     </div>
@@ -174,6 +202,7 @@ export function snapshotEmail(snapshot: HiringAdSnapshot): string {
 }
 
 export function snapshotText(snapshot: HiringAdSnapshot): string {
+  const indeed = indeedSummary(snapshot);
   return [
     "Weekly Driver Hiring Ads Snapshot",
     snapshot.reportPeriodLabel,
@@ -185,11 +214,15 @@ export function snapshotText(snapshot: HiringAdSnapshot): string {
     ),
     "",
     `Indeed monthly sheet: ${monthLabel(snapshot)}`,
-    ...snapshot.indeedRows.map(
+    ...indeed.statuses,
+    ...(indeed.modified ? [`Sheet updated ${indeed.modified}`] : []),
+    ...(indeed.notice ? [indeed.notice] : []),
+    ...(indeed.hasMetrics ? indeed.rows : []).map(
       (r) =>
         `${r.market} / ${r.company}: spend ${money(r.spend)}, clicks ${count(r.clicks)}, applications ${count(r.applications)}, cost per application ${r.applications === null || r.spend === null ? "Unavailable" : r.applications ? money(ratio(r.spend, r.applications)) : "N/A"}.`,
     ),
-    ...(snapshot.indeedRows.length ? [] : ["Indeed spend: Unavailable"]),
+    ...(indeed.rows.length ? [] : ["Indeed spend: Unavailable"]),
+    "Open jobs do not confirm that paid ads are running.",
     "",
     ...checks(snapshot),
     "",
