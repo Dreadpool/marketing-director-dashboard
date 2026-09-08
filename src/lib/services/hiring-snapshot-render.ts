@@ -30,10 +30,13 @@ const googleRows = (snapshot: HiringAdSnapshot) =>
   snapshot.rows.filter((r) => r.platform === "Google Ads");
 const current = (r: HiringPlatformRow) =>
   r.google?.currentState === "Enabled"
-    ? "On (settings)"
-    : !r.google || r.google.currentState === "Unknown"
-      ? "Unknown"
-      : `Off (${r.google.currentState})`;
+    ? "On"
+    : r.google?.currentState === "Ad group paused" ||
+        r.google?.currentState === "Campaign paused"
+      ? "Paused"
+      : r.google?.currentState === "Removed"
+        ? "Removed"
+        : "Unknown";
 const delivery = (r: HiringPlatformRow) =>
   r.spend === null
     ? "Unavailable"
@@ -60,6 +63,12 @@ const small = "font-size:12px;line-height:1.5;color:#64748b;";
 
 function table(headers: string[], rows: string[][]): string {
   return `<table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr>${headers.map((h) => `<th scope="col" style="${cell}background:#f6f9fc;color:#475569;font-size:11px;">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td style="${cell}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+// Keep the email's comparison columns narrow; supporting details span the row.
+function emailTable(headers: string[], rows: { cells: string[]; detail: string }[], widths?: number[]): string {
+  const compactCell = "padding:12px 6px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;";
+  return `<table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.5;"><thead><tr>${headers.map((h, i) => `<th scope="col" style="${compactCell}${widths ? `width:${widths[i]}%;` : ""}padding-bottom:12px;background:#f6f9fc;color:#475569;font-size:11px;">${esc(h)}</th>`).join("")}</tr></thead>${rows.map((row) => `<tbody><tr>${row.cells.map((c) => `<td style="${compactCell}">${c}</td>`).join("")}</tr><tr><td colspan="${headers.length}" style="padding:0 6px 14px;border-bottom:1px solid #e2e8f0;${small}overflow-wrap:anywhere;">${row.detail}</td></tr></tbody>`).join("")}</table>`;
 }
 
 function sourceNote(snapshot: HiringAdSnapshot, source: string): string {
@@ -100,33 +109,34 @@ export function snapshotEmail(snapshot: HiringAdSnapshot): string {
       .filter((r) => r.platform === "Google Ads")
       .map((r) => [r.sourceIds[0], r]),
   );
-  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;max-width:800px;background:#ffffff;border:1px solid #dbe4ee;border-radius:12px;overflow:hidden;">
-    <div style="padding:24px;background:#f6f9fc;border-bottom:1px solid #dbe4ee;">
+  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;max-width:600px;background:#ffffff;border:1px solid #dbe4ee;border-radius:12px;overflow-wrap:anywhere;">
+    <div style="padding:20px;background:#f6f9fc;border-bottom:1px solid #dbe4ee;border-radius:12px 12px 0 0;">
       <div style="color:#1e6fad;font-size:11px;letter-spacing:1px;font-weight:700;">SALT LAKE EXPRESS</div>
       <h1 style="font-size:24px;line-height:1.2;margin:8px 0;">Weekly Driver Hiring Ads Snapshot</h1>
       <div style="${small}">${esc(snapshot.reportPeriodLabel)}</div>
     </div>
-    <div style="padding:24px;">
+    <div style="padding:20px;">
       <h2 style="font-size:17px;margin:0 0 6px;">Google Ads</h2>
-      <p style="${small}margin:0 0 16px;">Weekly spend: <strong style="color:#0f172a;">${esc(weeklySpend)}</strong> &middot; ${google.length} ad groups &middot; Current settings checked ${esc(checkedAt(snapshot))}</p>
+      <p style="${small}margin:0 0 6px;">Weekly spend: <strong style="color:#0f172a;">${esc(weeklySpend)}</strong> &middot; ${google.length} ad groups</p>
+      <p style="${small}margin:0 0 16px;">Ads now: checked ${esc(checkedAt(snapshot))}. On means enabled, not guaranteed to be showing.</p>
       ${sourceNote(snapshot, "Google Ads") ? `<p style="${small}">${esc(sourceNote(snapshot, "Google Ads"))}</p>` : ""}
-      ${table(
+      ${emailTable(
         [
-          "Market (ad group)",
-          "Now / last week",
+          "Market",
+          "Ads now",
           "Weekly spend",
-          "Shown",
-          "Clicks",
-          "Cost / click",
+          "Weekly clicks",
         ],
-        google.map((r) => [
-          `<strong>${esc(r.market)}</strong>${r.google?.currentState === "Enabled" ? `<div style="${small}">Campaign coverage: ${esc(r.google.campaignTargets.join("; ") || "No positive locations")}</div>` : ""}<div style="${small}">${esc(r.google?.campaignName ?? "")}</div>`,
-          `${esc(current(r))}<div style="${small}">${esc(delivery(r))} during week</div>`,
-          esc(money(r.spend)),
-          esc(count(r.impressions)),
-          esc(count(r.clicks)),
-          esc(r.clicks ? money(ratio(r.spend, r.clicks)) : "N/A"),
-        ]),
+        google.map((r) => ({
+          cells: [
+            `<strong>${esc(r.market)}</strong>`,
+            `<strong style="color:${current(r) === "On" ? "#166534" : "#475569"};">${esc(current(r))}</strong>`,
+            esc(money(r.spend)),
+            esc(count(r.clicks)),
+          ],
+          detail: `Last week: ${esc(count(r.impressions))} impressions &middot; ${esc(r.clicks === null || r.spend === null ? "Unavailable" : r.clicks ? money(ratio(r.spend, r.clicks)) : "N/A")} per click.${r.google?.currentState === "Enabled" ? `<div>Campaign coverage now: ${esc(r.google.campaignTargets.join("; ") || "No positive locations")}</div>` : ""}`,
+        })),
+        [30, 24, 26, 20],
       )}
       <p style="${small}">Google month to date (${esc(snapshot.mtdReportPeriodLabel)}, includes today, partial): ${esc(sourceNote(snapshot, "Google Ads MTD") ? "Unavailable" : money(sum(snapshot.mtdRows.filter((r) => r.platform === "Google Ads"))))}. ${google.filter((r) => mtd.has(r.sourceIds[0])).length ? "Per-group monthly totals are in the full report." : ""}</p>
       <h2 style="font-size:17px;margin:26px 0 6px;">Indeed</h2>
@@ -134,27 +144,24 @@ export function snapshotEmail(snapshot: HiringAdSnapshot): string {
       ${sourceNote(snapshot, "Indeed sheet") ? `<p style="${small}">${esc(sourceNote(snapshot, "Indeed sheet"))}</p>` : ""}
       ${
         snapshot.indeedRows.length
-          ? table(
+          ? emailTable(
               [
-                "Market / company",
-                "Spend",
-                "Clicks",
-                "Applications",
-                "Cost / application",
+                "Sheet location",
+                "Monthly results",
               ],
-              snapshot.indeedRows.map((r) => [
-                `<strong>${esc(r.market)}</strong><div style="${small}">${esc(r.company === "Unknown" ? "Company not entered" : r.company)} &middot; ${r.status === "Active" ? "Sheet: job open" : r.status === "Inactive" ? "Sheet: job closed/paused" : "Sheet: job status unknown"}</div>`,
-                esc(money(r.spend)),
-                esc(count(r.clicks)),
-                esc(count(r.applications)),
-                esc(
+              snapshot.indeedRows.map((r) => ({
+                cells: [
+                  `<strong>${esc(r.market)}</strong><div style="${small}">${esc(r.company === "Unknown" ? "Company not entered" : r.company)}<br>${r.status === "Active" ? "Sheet: job open" : r.status === "Inactive" ? "Sheet: job closed/paused" : "Sheet: job status unknown"}</div>`,
+                  `Spend: ${esc(money(r.spend))}<br>Clicks: ${esc(count(r.clicks))}<br>Applications: ${esc(count(r.applications))}`,
+                ],
+                detail: `Cost per application: ${esc(
                   r.applications === null || r.spend === null
                     ? "Unavailable"
                     : r.applications
                       ? money(ratio(r.spend, r.applications))
                       : "N/A",
-                ),
-              ]),
+                )}`,
+              })),
             )
           : `<p style="${small}">Indeed metrics: Unavailable.</p>`
       }
@@ -230,7 +237,7 @@ export function snapshotFullReport(snapshot: HiringAdSnapshot): string {
       ],
       googleRows(snapshot).map((r) => [
         esc(`${r.market} / ${r.google?.campaignName}`),
-        esc(current(r)),
+        esc(r.google?.currentState ?? "Unknown"),
         esc(r.google?.campaignTargets.join("; ") || "No positive locations"),
         esc(r.google?.presence),
         esc(r.google?.locationInterests.join("; ") || "None (optional)"),

@@ -48,6 +48,14 @@ Google's [location-targeting documentation](https://developers.google.com/google
 
 ## Verification and rollout
 
+### Email wording and layout follow-up
+
+The production email now uses “On” and “Paused” under “Ads now,” separate from weekly spend and clicks. Removed and unknown states remain explicit, and the full report keeps the exact pause reason. Impressions and cost per click sit below each market; campaign addresses span the row. Indeed retains its own locations and monthly results in a two-column table.
+
+The September 7 source snapshot was reused without fetching new data or sending email. Browser screenshots at 320px and 1280px confirm readable city names and status labels; the 320px page has no horizontal overflow. All 205 tests, the production build, and scoped lint pass. Existing build warnings concern unrelated creative-pipeline file tracing and `url.parse()`. The send-state fingerprint is unchanged. The existing local preview URL is preserved at `http://localhost:8765/hiring-email-exact-2026-09-07/production-email.html`; screenshots are in `/Users/brady/Documents/claude-scratch/hiring-email-exact-2026-09-07/`.
+
+### Initial reporting-logic verification
+
 - 200 tests passed, including collector failures, radius drift, exclusions, paused/removed/unknown groups, stable IDs, pagination, missing Indeed data, and Meta parent/child double-counting.
 - Production build, TypeScript, scoped ESLint, wrapper syntax, and patch whitespace checks passed. The build reports an unrelated creative-pipeline file-tracing warning and the documented url.parse dependency warning.
 - Two real-source dry runs completed without email, publication, or sent-state changes.

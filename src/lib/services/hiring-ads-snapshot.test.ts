@@ -103,8 +103,14 @@ describe("hiring ads snapshot rendering", () => {
 snapshot.rows = [{ market: "Boise <script>", platform: "Google Ads", status: "Active", reason: "active_delivery", spend: 25, impressions: 100, clicks: 5, hiringConversionRate: "Not tracked", notes: "", sourceIds: ["a"], google: { campaignId: "1", campaignName: "S | Hiring", adGroupId: "a", adGroupName: "Boise", currentState: "Ad group paused", locationInterests: ["Boise (city)"], presence: "Presence", deliveryStatus: "Paused", coverageCheck: "No approved rule", campaignTargets: ["Boise (DMA region)"], issues: [] } }];
     snapshot.indeedRows = [{ market: "Missoula, MT", company: "NWL", platform: "Indeed", jobType: "Driver", status: "Active", periodLabel: "Sep 2026", spend: 60, impressions: 100, clicks: 20, applyStarts: 8, applications: 4, sourceRows: 1, notes: "" }];
     const html = renderHiringAdsEmail(snapshot);
-    expect(html).toContain("Ad group paused");
-    expect(html).toContain("Delivered during week");
+    expect(html).toContain("Paused");
+    expect(html).toContain("Ads now");
+    expect(html).toContain("Last week: 100 impressions");
+    expect(html).not.toContain("Now / last week");
+    expect(html).not.toContain("On (settings)");
+    expect(html).not.toContain("Off (");
+    expect(html).not.toContain("overflow:hidden");
+    expect(renderHiringAdsFullReport(snapshot)).toContain("Ad group paused");
     expect(renderHiringAdsFullReport(snapshot)).toContain("Boise (DMA region)");
     expect(html).toContain("Missoula, MT");
     expect(html).toContain("$15.00");
@@ -114,9 +120,34 @@ snapshot.rows = [{ market: "Boise <script>", platform: "Google Ads", status: "Ac
     expect(html).not.toContain("<script>");
     const text = renderHiringAdsText(snapshot);
     expect(text).toContain("Missoula, MT / NWL");
-    expect(text).toContain("Off (Ad group paused) now; Delivered during week");
+    expect(text).toContain("Paused now; Delivered during week");
     expect(renderHiringAdsFullReport(snapshot)).not.toContain("Optional AI commentary");
     expect(html).not.toContain("Optional AI commentary");
+  });
+  it.each([
+    ["Enabled", "On"],
+    ["Ad group paused", "Paused"],
+    ["Campaign paused", "Paused"],
+    ["Removed", "Removed"],
+    ["Unknown", "Unknown"],
+  ] as const)("labels %s as %s without inferring current delivery from weekly spend", (state, label) => {
+    const snapshot = live();
+    snapshot.rows = [{ market: "Test market", platform: "Google Ads", status: "Inactive", reason: "no_delivery", spend: 0, impressions: 0, clicks: 0, hiringConversionRate: "Not tracked", notes: "", sourceIds: ["test"], google: { campaignId: "1", campaignName: "Hiring", adGroupId: "test", adGroupName: "Test market", currentState: state, locationInterests: [], presence: "Presence", deliveryStatus: "Unknown", coverageCheck: "No approved rule", campaignTargets: [], issues: [] } }];
+    const html = renderHiringAdsEmail(snapshot);
+    expect(html).toContain(`>${label}</strong>`);
+    expect(html).toContain("Weekly clicks");
+    expect(html).not.toContain("On (settings)");
+    expect(html).not.toContain("Off (");
+    expect(renderHiringAdsText(snapshot)).toContain(`Test market: ${label} now; No delivery during week`);
+    snapshot.rows[0].spend = 20;
+    snapshot.rows[0].clicks = 4;
+    expect(renderHiringAdsEmail(snapshot)).toContain(`>${label}</strong>`);
+    expect(renderHiringAdsText(snapshot)).toContain(`Test market: ${label} now; Delivered during week`);
+    snapshot.rows[0].spend = null;
+    snapshot.rows[0].clicks = null;
+    expect(renderHiringAdsEmail(snapshot)).toContain("Unavailable per click");
+    snapshot.rows[0].google = undefined;
+    expect(renderHiringAdsEmail(snapshot)).toContain(">Unknown</strong>");
   });
   it("shows source failures as unavailable, never zero spend", () => {
     const snapshot = live();
