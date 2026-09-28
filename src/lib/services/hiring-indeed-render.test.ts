@@ -17,7 +17,8 @@ describe("Indeed email states", () => {
     expect(section(html)).not.toContain("Raw sheet metadata");
     expect(section(html)).not.toContain("Company not entered");
     expect(section(html)).not.toContain("$0.00");
-    expect(html.indexOf("Paused markets share")).toBeLessThan(html.indexOf(">Indeed</h2>"));
+    expect(html).not.toContain("Paused markets share");
+    expect(html).not.toContain("Open jobs do not confirm");
     expect(renderHiringAdsFullReport(snapshot)).toContain("Raw sheet metadata");
   });
   it("renders actual zeros as results and leaves zero-application cost undefined", () => {
