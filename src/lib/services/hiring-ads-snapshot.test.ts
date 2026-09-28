@@ -124,6 +124,20 @@ snapshot.rows = [{ market: "Boise <script>", platform: "Google Ads", status: "Ac
     expect(renderHiringAdsFullReport(snapshot)).not.toContain("Optional AI commentary");
     expect(html).not.toContain("Optional AI commentary");
   });
+  it("keeps the email concise while retaining targeting details in the full report", () => {
+    const snapshot = live();
+    snapshot.rows = [{ market: "Salt Lake City", platform: "Google Ads", status: "Active", reason: "active_delivery", spend: 20, impressions: 100, clicks: 4, hiringConversionRate: "Not tracked", notes: "", sourceIds: ["slc"], google: { campaignId: "1", campaignName: "Hiring", adGroupId: "slc", adGroupName: "Salt Lake City", currentState: "Enabled", locationInterests: ["Salt Lake City (city)"], presence: "Presence", deliveryStatus: "Eligible", coverageCheck: "Approved", campaignTargets: ["50 mi around 700 Fulton St, Salt Lake City, UT 84104"], issues: [] } }];
+    const html = renderHiringAdsEmail(snapshot);
+    expect(html).toContain("Ads now: checked");
+    expect(html).toContain("50 mi around 700 Fulton St");
+    expect(html).toContain("$5.00 per click");
+    for (const phrase of ["On means", "1 ad groups", "Campaign coverage now:", "Paused markets share", "New ad groups appear automatically", "Open jobs do not confirm", "All checks are fixed rules"]) {
+      expect(html).not.toContain(phrase);
+      expect(renderHiringAdsText(snapshot)).not.toContain(phrase);
+    }
+    expect(renderHiringAdsFullReport(snapshot)).toContain("Physical coverage is shared by every ad group in the campaign");
+    expect(renderHiringAdsFullReport(snapshot)).toContain("Salt Lake City (city)");
+  });
   it.each([
     ["Enabled", "On"],
     ["Ad group paused", "Paused"],
@@ -136,12 +150,15 @@ snapshot.rows = [{ market: "Boise <script>", platform: "Google Ads", status: "Ac
     const html = renderHiringAdsEmail(snapshot);
     expect(html).toContain(`>${label}</strong>`);
     expect(html).toContain("Weekly clicks");
+    expect(html).toContain("Last week: 0 impressions.");
+    expect(html).not.toContain("per click");
     expect(html).not.toContain("On (settings)");
     expect(html).not.toContain("Off (");
     expect(renderHiringAdsText(snapshot)).toContain(`Test market: ${label} now; No delivery during week`);
     snapshot.rows[0].spend = 20;
     snapshot.rows[0].clicks = 4;
     expect(renderHiringAdsEmail(snapshot)).toContain(`>${label}</strong>`);
+    expect(renderHiringAdsEmail(snapshot)).toContain("$5.00 per click");
     expect(renderHiringAdsText(snapshot)).toContain(`Test market: ${label} now; Delivered during week`);
     snapshot.rows[0].spend = null;
     snapshot.rows[0].clicks = null;
