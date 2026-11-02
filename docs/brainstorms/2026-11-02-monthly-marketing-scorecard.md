@@ -6,7 +6,7 @@ Status: alignment in progress. No implementation or deployment authorized by thi
 
 Make the Marketing Director Dashboard homepage the automated scorecard. Link to it from the EOS meeting agenda; keep one calculation owner. Four measures: new customers, blended acquisition cost, search clicks versus last year, and revenue growth using Jacob's existing logic. Keep model APIs out of the app.
 
-Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include allocated employer payroll cost where available: wages, employer taxes, and benefits. Brady’s payroll is in scope; Audrey’s allocation and other inclusions/exclusions remain undecided. Missing employer-cost components must be identified, not guessed. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
+Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include allocated employer payroll cost where available: wages, employer taxes, and benefits. Approved scheduled-service marketing shares: Brady Price 50%; Audrey 20%. Apply each share to supported employer payroll components. These are marketing-purpose shares, not SLE/Northwestern allocation percentages. Historical effective dates, company splits, and other inclusions/exclusions remain undecided. Missing employer-cost components must be identified, not guessed. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
 
 ## Source inventory checked in code on November 2
 
@@ -54,7 +54,7 @@ Revenue from Jacob is grouped by travel month; acquisition uses booking month. L
 
 ## Remaining decisions
 
-- Scheduled-service cost inclusions, person-level marketing shares, and allocations between companies.
+- Remaining scheduled-service cost inclusions, payroll-allocation effective dates, and allocations between companies.
 - Accounting/platform period reconciliation and how provisional results are shown.
 - Metric targets after agreeing the cost basis.
 
@@ -74,4 +74,4 @@ Read-only audit covers legal entities `salt_lake_express` and `nwsbw_llc`. Evide
 
 Proposed rule hierarchy: exact company/account/vendor match for clear costs; approved campaign-ID mapping and reconciled period for mixed ad costs; effective-dated person/company allocation for payroll; transaction-specific reviewed exceptions for ambiguous costs. Memo is evidence only. Keep unresolved spend visible and avoid declaring final CAC while material items or cost components are unresolved.
 
-Open user question: Audrey’s scheduled-service marketing percentage. Cross-company payroll split and pooled benefits allocation still need evidence or explicit decisions.
+Confirmed November 2: Audrey 20%, Brady Price 50% of supported employer cost belongs to scheduled-service marketing. The historical effective period is pending confirmation. Cross-company payroll split and pooled benefits allocation still need evidence or explicit decisions.
