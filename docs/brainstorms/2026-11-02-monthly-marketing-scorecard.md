@@ -75,3 +75,21 @@ Read-only audit covers legal entities `salt_lake_express` and `nwsbw_llc`. Evide
 Proposed rule hierarchy: exact company/account/vendor match for clear costs; approved campaign-ID mapping and reconciled period for mixed ad costs; effective-dated person/company allocation for payroll; transaction-specific reviewed exceptions for ambiguous costs. Memo is evidence only. Keep unresolved spend visible and avoid declaring final CAC while material items or cost components are unresolved.
 
 Final payroll clarification November 2: Audrey is 100% in 2025, 20% in 2026, and 20% from January 1, 2027 onward. Brady Price is 100% in 2025 and 2026, then 50% from January 1, 2027 onward. Cross-company payroll split and pooled benefits allocation still need evidence or explicit decisions.
+
+
+## October calculation review prepared November 2
+
+User authorized the actual October reconciliation and confirmed charter/hiring campaigns will retain their purpose: exclude by stable platform/account/campaign ID, not ongoing name heuristics.
+
+Review: `http://localhost:8765/marketing-scorecard-2026-11-02/october/october-review.html`. Source queries/results and calculation JSON are in the same private scratch directory. No production or campaign changes.
+
+- New-to-company purchasing emails in Mountain October: SLE 4,196, NWL 715, All 4,911. Generalized SLE query matches the canonical view at its Eastern-date convention (4,201); the five-customer difference is the timezone boundary, not inconsistent eligibility.
+- Campaign totals independently tie out: SLE Google $10,278.88, NWL Google $1,207.87, SLE Meta $9,787.70, NWL Meta $897.70. Only nonzero excluded campaign is Google SLE `20262014347` Charters - P-Max, $967.11, verified destination. Scheduled-service media totals $21,205.04. Zero-spend unverified historical campaign candidates remain candidates rather than durable rules.
+- Native Meta SLE calendar is America/Los_Angeles; NWL Meta is US/Mountain and Google accounts are America/Denver. This review uses native-account-month totals, explicitly disclosed; a strict unified Mountain boundary would need rebucketing.
+- Reviewed GL net $28,920.09. Remove $19,266.04 Google/Meta GL charges, $487.04 prior-reviewed exclusions, and $805.07 pending vendors; add $5,336.64 identifiable allocated payroll. This yields $13,698.58 known nonmedia/payroll cost.
+- Proposed basis: add $21,205.04 scheduled-service platform delivery rather than the GL media postings. Proposed total $34,903.62 / 4,911 = $7.11. This source-basis change is pending the user's answer; it is not a finalized CAC. The platform-versus-booked difference is $2,906.11, with cause not yet reconciled.
+- Three held costs: SLE Love at First Bite $46.64; NWL Speedy CPS $258.43; NWL Utah Tech University $500. Including all would raise proposed cost to $35,708.69 and CAC to $7.27, before unidentified employer costs/later postings.
+- Indeed $1,627.70 is already outside the base in hiring account65015; no second subtraction. Known payroll is Brady $4,166.67 at100%, Audrey $1,169.97 at20% of named wages/employer taxes. Employee-specific benefits and Brady employer taxes remain unidentified.
+- No October shared-cost allocation journals in the reviewed accounts; do not present posted-entity cost as final brand CAC. All-company proposal can be reviewed while the brand split is unresolved. October books closure also remains unconfirmed.
+
+Next decision requested: use platform delivery for paid media plus QuickBooks for other costs, retaining the accounting bridge. Then resolve the three vendor items and shared cost allocation before implementing finalized cost logic.
