@@ -1,3 +1,4 @@
+import { INDEED_HIRING_SPEND_SHEET_URL } from "./hiring-ads-snapshot";
 import type {
   HiringAdSnapshot,
   HiringPlatformRow,
@@ -89,7 +90,7 @@ function indeedSummary(snapshot: HiringAdSnapshot) {
   const notice = !source || source.status === "skipped"
     ? "Preview only: no live Indeed data fetched."
     : source.status === "error"
-      ? `The ${monthLabel(snapshot)} sheet could not be read. Indeed results and job status are unavailable. See the full report for details.`
+      ? source.issue ?? `The ${monthLabel(snapshot)} sheet could not be read. Indeed results and job status are unavailable. See the full report for details.`
       : !rows.length
         ? "No driver jobs are listed in this month's Indeed sheet."
         : !hasMetrics
@@ -110,7 +111,7 @@ function indeedEmail(snapshot: HiringAdSnapshot): string {
   const cells = (label: string, spend: number | null, applications: number | null, clicks: number | null) =>
     [`<strong>${esc(label)}</strong><div style="${small}">${esc(count(clicks))} clicks</div>`, esc(money(spend)), esc(count(applications)), esc(cpa(spend, applications))];
   return `<h2 style="font-size:17px;margin:26px 0 6px;">Indeed</h2>
-    <p style="${small}margin:0 0 20px;">${esc(monthLabel(snapshot))}${summary.modified ? ` &middot; Sheet updated ${esc(summary.modified)}` : " &middot; Sheet update date unavailable"}</p>
+    <p style="${small}margin:0 0 20px;">${esc(monthLabel(snapshot))} &middot; <a href="${esc(INDEED_HIRING_SPEND_SHEET_URL)}" style="color:#1e6fad;">Open Indeed spreadsheet</a>${summary.modified ? ` &middot; Sheet updated ${esc(summary.modified)}` : " &middot; Sheet update date unavailable"}</p>
     ${summary.statuses.map((line) => `<p style="font-size:13px;line-height:1.6;margin:0 0 16px;">${esc(line)}</p>`).join("")}
     ${summary.notice ? `<p style="font-size:13px;line-height:1.6;">${esc(summary.notice)}</p>` : ""}
     ${summary.hasMetrics ? emailTable(["Location", "Spend", "Applications", "Cost per application"], [
@@ -208,6 +209,7 @@ export function snapshotText(snapshot: HiringAdSnapshot): string {
     ),
     "",
     `Indeed monthly sheet: ${monthLabel(snapshot)}`,
+    `Open Indeed spreadsheet: ${INDEED_HIRING_SPEND_SHEET_URL}`,
     ...indeed.statuses,
     ...(indeed.modified ? [`Sheet updated ${indeed.modified}`] : []),
     ...(indeed.notice ? [indeed.notice] : []),

@@ -35,6 +35,7 @@ export type HiringSourceFetch = {
   message?: string;
   modifiedAt?: string;
   freshnessWarning?: string;
+  issue?: string;
 };
 
 export type HiringPlatformRow = {
@@ -118,6 +119,7 @@ type ScheduleState = {
 
 const REPORT_POSITION = "Driver";
 const INDEED_HIRING_SPEND_SHEET_ID = "1cQkl_BYydxT-8NOubOITNo9iN8aqiO-bM-vLZrk09fE";
+export const INDEED_HIRING_SPEND_SHEET_URL = `https://docs.google.com/spreadsheets/d/${INDEED_HIRING_SPEND_SHEET_ID}/edit`;
 const INDEED_RANGE_SUFFIX = "A:AF";
 const GWS_SLE = "/Users/brady/.agents/skills/gws/scripts/gws-sle";
 const SOURCE_FRESHNESS_WARNING_DAYS = 14;
@@ -772,29 +774,27 @@ async function fetchIndeedRows(period: DateRange): Promise<{
   fetch: HiringSourceFetch;
 }> {
   const fetchedAt = new Date().toISOString();
-  const ranges = indeedSheetRangesForPeriod(period);
-  let selectedRange: IndeedSheetRange | null = null;
-  let values: string[][] = [];
-  const rangeWarnings: string[] = [];
+  const [selectedRange] = indeedSheetRangesForPeriod(period);
+  let issue = `Could not read the Indeed spreadsheet's "${selectedRange.label}" tab. Check spreadsheet access and try again.`;
 
   try {
     const [metadataResult] = await Promise.allSettled([fetchIndeedSheetMetadata()]);
-
-    for (const range of ranges) {
-      try {
-        values = await fetchIndeedSheetValues(range);
-        selectedRange = range;
-        break;
-      } catch (err) {
-        rangeWarnings.push(`Could not read ${range.label}: ${truncateMessage(err)}`);
-      }
+    const { stdout } = await execFileAsync(GWS_SLE, [
+      "sheets", "spreadsheets", "get", "--params",
+      JSON.stringify({
+        spreadsheetId: INDEED_HIRING_SPEND_SHEET_ID,
+        fields: "sheets(properties(title))",
+      }),
+    ], { env: gwsEnv(), timeout: 60000, maxBuffer: 1024 * 1024 });
+    const spreadsheet = parseGwsJson(stdout) as { sheets: { properties: { title: string } }[] };
+    const titles = spreadsheet.sheets.map((sheet) => sheet.properties.title);
+    if (!titles.includes(selectedRange.label)) {
+      const latestMonth = titles.filter((title) => /^(0[1-9]|1[0-2])-\d{4}$/.test(title))
+        .sort((a, b) => `${b.slice(3)}-${b.slice(0, 2)}`.localeCompare(`${a.slice(3)}-${a.slice(0, 2)}`))[0];
+      issue = `Indeed spreadsheet is missing a tab called "${selectedRange.label}".${latestMonth ? ` Latest monthly tab: "${latestMonth}".` : ""} Indeed results are unavailable.`;
+      throw new Error(issue);
     }
-
-    if (!selectedRange) {
-      throw new Error(
-        `The ${ranges[0].label} tab is missing from Greg's Indeed sheet. Indeed metrics are unavailable.`,
-      );
-    }
+    const values = await fetchIndeedSheetValues(selectedRange);
 
     const metadata = metadataResult.status === "fulfilled" ? metadataResult.value : {};
     const staleWarning = sourceFreshnessWarning(metadata.modifiedTime);
@@ -809,6 +809,7 @@ async function fetchIndeedRows(period: DateRange): Promise<{
           source: "Indeed sheet",
           status: "error",
           fetchedAt,
+          issue: `Indeed spreadsheet tab "${selectedRange.label}" is empty.`,
           message: `Google Sheet was readable but empty. ${metadataNote}`,
         },
       };
@@ -823,6 +824,7 @@ async function fetchIndeedRows(period: DateRange): Promise<{
           source: "Indeed sheet",
           status: "error",
           fetchedAt,
+          issue: `Indeed spreadsheet tab "${selectedRange.label}" is missing columns: ${missingHeaders.join(", ")}.`,
           message: `Greg's sheet is missing expected columns: ${missingHeaders.join(", ")}. ${metadataNote}`,
         },
       };
@@ -882,6 +884,7 @@ async function fetchIndeedRows(period: DateRange): Promise<{
         source: "Indeed sheet",
         status: "error",
         fetchedAt,
+        issue,
         message: `Could not read Greg's Indeed spend sheet: ${truncateMessage(err)}`,
       },
     };

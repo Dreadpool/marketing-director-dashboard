@@ -53,6 +53,8 @@ Built first for Salt Lake Express (SLE) marketing operations. Designed to suppor
 
 ### Completed
 
+- [x] 2026-11-02: Hiring reports link the Indeed spreadsheet and show verified missing tabs, empty tabs, missing columns, or read failures directly in the email. Live sheet stops at `09-2026`; October and November tabs are absent.
+
 - [x] 2026-09-07: Weekly hiring snapshot uses Google ad-group IDs, separates campaign radius from location interests, checks approved shop circles, and reconciles totals before sending. Indeed stays monthly and separate. Contract and verification: `automations/hiring-ads-weekly-snapshot/AUTOMATION.md`, `docs/solutions/2026-09-07-hiring-snapshot-validation.md`.
 - [x] Shared metric schema (types, transformers, normalized interfaces)
 - [x] BigQuery data service + dashboard KPI wiring
