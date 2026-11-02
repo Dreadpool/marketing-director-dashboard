@@ -6,7 +6,7 @@ Status: alignment in progress. No implementation or deployment authorized by thi
 
 Make the Marketing Director Dashboard homepage the automated scorecard. Link to it from the EOS meeting agenda; keep one calculation owner. Four measures: new customers, blended acquisition cost, search clicks versus last year, and revenue growth using Jacob's existing logic. Keep model APIs out of the app.
 
-Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include Brady's payroll; Audrey's allocation and other inclusions/exclusions remain undecided. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
+Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include allocated employer payroll cost where available: wages, employer taxes, and benefits. Brady’s payroll is in scope; Audrey’s allocation and other inclusions/exclusions remain undecided. Missing employer-cost components must be identified, not guessed. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
 
 ## Source inventory checked in code on November 2
 
@@ -48,14 +48,30 @@ Acquisition is new to each company. A previous SLE purchaser can become a new No
 ## Recommended design, pending remaining definitions
  Keep the four headline measures visible; reveal definitions and calculation details on demand. The spend drill-down should reconcile accounting total, exclusions, payroll allocations, and included scheduled-service cost without silently losing uncategorized items.
 
-QuickBooks is the accounting base. Ads platforms identify campaign-level purpose and delivery period. Do not subtract platform-period charter spend blindly from differently timed accounting charges or add platform spend on top of its QuickBooks postings. Decide the reconciliation policy after inspecting a real month's records.
+QuickBooks GL in BigQuery is the user-approved accounting base, subject to current import-health and classification-detail verification. Memo text alone is not a classification rule. Ads platforms identify campaign-level purpose and delivery period. Do not subtract platform-period charter spend blindly from differently timed accounting charges or add platform spend on top of its QuickBooks postings. Decide the reconciliation policy after inspecting a real month's records.
 
 Revenue from Jacob is grouped by travel month; acquisition uses booking month. Label those bases rather than implying they describe the same customer cohort. Data completeness must be visible; a recently fetched partial month is not a finalized month.
 
 ## Remaining decisions
 
-- Scheduled-service cost inclusions, payroll burden, and allocations between companies.
+- Scheduled-service cost inclusions, person-level marketing shares, and allocations between companies.
 - Accounting/platform period reconciliation and how provisional results are shown.
 - Metric targets after agreeing the cost basis.
 
 Next: verify a real month's source records, propose an explicit cost inclusion and allocation table, settle first-purchaser semantics and targets, then specify and build. Preserve the existing monthly measurement rules; any changed scorecard scope should be explicit.
+
+
+## November 2 accounting health and classification findings
+
+Read-only audit covers legal entities `salt_lake_express` and `nwsbw_llc`. Evidence with exact SQL/results stays in `/Users/brady/Documents/claude-scratch/marketing-scorecard-2026-11-02/qb-health.md` and `qb-classification.md`.
+
+- Latest successful imports: October 31, 00:03 MDT SLE / 00:17 MDT NWL. Since October 1, 8 SLE and 9 NWL successful runs; no logged failures or received-versus-loaded discrepancies. Full-table amount arithmetic and cross-load-date repeated-group checks pass. This establishes recent ingestion consistency, not complete October books or reconciliation to QuickBooks source totals.
+- October reviewed advertising accounts have name and transaction number populated on all 65 SLE and 3 NWL journal lines. Historical July–October rows include blank names. The schema has no vendor ID, employee ID, class/department, or unique journal-line ID.
+- The loader refreshes roughly 30 days; older late-posted accounting changes need an explicit historical refresh/reconciliation policy. Source totals still need comparison before declaring a closed month final.
+- Brady’s marketing-payroll payments are identifiable. Audrey’s named wages and employer-tax expenses are identifiable under sales/payroll accounts. Named benefits were not found; pooled benefits require supporting allocation records. Do not claim full employer cost until all included components are supported.
+- Indeed has identifiable vendor entries. Google/Meta ledger descriptions do not identify campaigns. Campaign-purpose exclusions need platform campaign IDs and verified evidence, with an accounting-period reconciliation, not a memo-keyword deduction.
+- A prior October 2 expense-review workbook supplies reviewed decisions and transaction evidence, not an automatically reusable current classifier. In particular, do not carry forward historical company allocation percentages, name heuristics, or its cross-company deduplication (the new decision is per-company acquisition).
+
+Proposed rule hierarchy: exact company/account/vendor match for clear costs; approved campaign-ID mapping and reconciled period for mixed ad costs; effective-dated person/company allocation for payroll; transaction-specific reviewed exceptions for ambiguous costs. Memo is evidence only. Keep unresolved spend visible and avoid declaring final CAC while material items or cost components are unresolved.
+
+Open user question: Audrey’s scheduled-service marketing percentage. Cross-company payroll split and pooled benefits allocation still need evidence or explicit decisions.
