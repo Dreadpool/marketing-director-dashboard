@@ -19,19 +19,43 @@ Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Me
 - Monthly Analytics can turn a spend fetch failure into zero plus a warning; the new scorecard must show unavailable/incomplete instead of a misleading $0 CAC. A zero customer denominator must also remain undefined.
 - Existing campaign-name classifiers and GSC environment-variable presence checks do not prove correct scope or live access.
 
-Code availability is verified; current source completeness, credentials, and payroll detail have not been verified live for this feature.
+Code availability is verified. Accounting date coverage was checked live on November 2; books completeness and payroll detail remain unverified.
 
-## Recommended design, pending alignment
+### Multi-company verification
 
-Default to the last completed calendar month, same-month-last-year comparison, and a 12-month trend. Keep the four headline measures visible; reveal definitions and calculation details on demand. The spend drill-down should reconcile accounting total, exclusions, payroll allocations, and included scheduled-service cost without silently losing uncategorized items.
+- Jacob’s API accepts `company=sle` or `company=nwl`. His All view fetches both and combines current/prior amounts before calculating percentage change. `company=all` is not a valid aggregate API request and currently falls back to SLE. The director proxy must forward an explicit company rather than silently defaulting to SLE.
+- Reuse `summary.total_revenue` and its YoY comparison. `sle_revenue` names the direct-sales channel, not the selected company.
+- Read-only GL query grouped by legal-entity `company`: `salt_lake_express` has 651,064 journal lines dated 2021-01-01 through 2026-10-31; `nwsbw_llc` has 33,049 dated 2026-02-27 through 2026-10-31. This does not establish closed books. NWL October 2025 cost comparison is unavailable from this table. Missing historical costs must not become zero or silently produce an All YoY result.
+- The shared first-order view is SLE-only; company-aware acquisition needs a separate validated query/view using seller plus order identity. Existing SLE consumer semantics must stay intact.
+- QuickBooks already records shared-service allocation credits/debits between entities. Apply marketing allocations without adding the same cost again.
+
+Coverage query:
+
+```sql
+SELECT company, MIN(txn_date) AS earliest_date, MAX(txn_date) AS latest_date,
+       COUNT(*) AS journal_lines
+FROM `jovial-root-443516-a7.quickbooks_gl.gl_transactions`
+WHERE company IN ('salt_lake_express', 'nwsbw_llc')
+GROUP BY company
+```
+
+## Agreed display and scope
+
+Default to the last completed calendar month, same-month-last-year comparison, and a 12-month trend. Offer All / SLE / Northwestern controls, following Jacob’s dashboard. Both company views are in scope; do not silently deliver SLE-only figures under All.
+
+Acquisition is new to each company. A previous SLE purchaser can become a new Northwestern purchaser. All sums company-level new-customer relationships; it is not a deduplicated count of people across both companies. All CAC is combined eligible spend divided by combined acquisitions, never the average of company CACs.
+
+## Recommended design, pending remaining definitions
+ Keep the four headline measures visible; reveal definitions and calculation details on demand. The spend drill-down should reconcile accounting total, exclusions, payroll allocations, and included scheduled-service cost without silently losing uncategorized items.
 
 QuickBooks is the accounting base. Ads platforms identify campaign-level purpose and delivery period. Do not subtract platform-period charter spend blindly from differently timed accounting charges or add platform spend on top of its QuickBooks postings. Decide the reconciliation policy after inspecting a real month's records.
 
 Revenue from Jacob is grouped by travel month; acquisition uses booking month. Label those bases rather than implying they describe the same customer cohort. Data completeness must be visible; a recently fetched partial month is not a finalized month.
 
-## First decisions requested
+## Remaining decisions
 
-1. Last completed month / YoY / 12-month trend versus month-to-date default.
-2. SLE scheduled service first versus SLE and Northwestern from launch.
+- Scheduled-service cost inclusions, payroll burden, and allocations between companies.
+- Accounting/platform period reconciliation and how provisional results are shown.
+- Metric targets after agreeing the cost basis.
 
 Next: verify a real month's source records, propose an explicit cost inclusion and allocation table, settle first-purchaser semantics and targets, then specify and build. Preserve the existing monthly measurement rules; any changed scorecard scope should be explicit.
