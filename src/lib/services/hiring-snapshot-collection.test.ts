@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const harness = vi.hoisted(() => ({
   values: [] as string[][],
+  titles: ["08-2026"],
+  sheetError: "",
+  valuesError: "",
   metaAds: [] as Record<string, unknown>[],
   metaInventory: [] as Record<string, unknown>[],
   metaParents: [] as Record<string, unknown>[],
@@ -17,14 +20,26 @@ vi.mock("node:child_process", () => ({
     [Symbol.for("nodejs.util.promisify.custom")]: async (
       _file: string,
       args: string[],
-    ) => ({
-      stdout: JSON.stringify(
-        args[0] === "drive"
-          ? { modifiedTime: new Date().toISOString() }
-          : { values: harness.values },
-      ),
-      stderr: "",
-    }),
+    ) => {
+      if (args[0] === "sheets" && harness.sheetError)
+        throw new Error(harness.sheetError);
+      if (args[2] === "values" && harness.valuesError)
+        throw new Error(harness.valuesError);
+      return {
+        stdout: JSON.stringify(
+          args[0] === "drive"
+            ? { modifiedTime: new Date().toISOString() }
+            : args[2] === "get"
+              ? {
+                  sheets: harness.titles.map((title) => ({
+                    properties: { title },
+                  })),
+                }
+              : { values: harness.values },
+        ),
+        stderr: "",
+      };
+    },
   }),
 }));
 import { gaqlQuery } from "./google-ads";
@@ -93,6 +108,9 @@ function answer(q: string): Record<string, unknown>[] {
   return [];
 }
 beforeEach(() => {
+  harness.titles = ["08-2026"];
+  harness.sheetError = "";
+  harness.valuesError = "";
   query.mockReset().mockImplementation(async (q) => answer(q));
 });
 
@@ -163,6 +181,40 @@ describe("Google collector and send gate", () => {
 });
 
 describe("Indeed source parsing", () => {
+  it("names the missing month and latest available tab without substituting its data", async () => {
+    harness.titles = ["Indeed Dashboard", "12-2025", "09-2026", "08-2026"];
+    const result = await __hiringAdsSnapshotTest.fetchIndeedRows({
+      start: "2026-11-01",
+      end: "2026-11-02",
+    });
+    expect(result.rows).toEqual([]);
+    expect(result.fetch.issue).toBe(
+      'Indeed spreadsheet is missing a tab called "11-2026". Latest monthly tab: "09-2026". Indeed results are unavailable.',
+    );
+    expect(getBlockingHiringSourceFailures([result.fetch])).toEqual([]);
+  });
+  it.each(["sheetError", "valuesError"] as const)(
+    "does not mislabel %s as a missing tab",
+    async (failure) => {
+      harness[failure] = "403 Permission denied";
+      const result = await __hiringAdsSnapshotTest.fetchIndeedRows(period);
+      expect(result.fetch.status).toBe("error");
+      expect(result.fetch.issue).toContain("Check spreadsheet access");
+      expect(result.fetch.issue).not.toContain("missing");
+      expect(result.fetch.message).toContain("403 Permission denied");
+    },
+  );
+  it("identifies an empty tab and missing column names", async () => {
+    harness.values = [];
+    expect(
+      (await __hiringAdsSnapshotTest.fetchIndeedRows(period)).fetch.issue,
+    ).toBe('Indeed spreadsheet tab "08-2026" is empty.');
+    harness.values = [["Source"]];
+    const result = await __hiringAdsSnapshotTest.fetchIndeedRows(period);
+    expect(result.fetch.issue).toContain(
+      '"08-2026" is missing columns: Job Type, Job status',
+    );
+  });
   it("keeps source labels, unknown status, blank city, and rows past 200 without merging Google markets", async () => {
     harness.values = [
       [
