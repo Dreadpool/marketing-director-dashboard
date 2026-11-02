@@ -6,7 +6,7 @@ Status: alignment in progress. No implementation or deployment authorized by thi
 
 Make the Marketing Director Dashboard homepage the automated scorecard. Link to it from the EOS meeting agenda; keep one calculation owner. Four measures: new customers, blended acquisition cost, search clicks versus last year, and revenue growth using Jacob's existing logic. Keep model APIs out of the app.
 
-Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include allocated employer payroll cost where available: wages, employer taxes, and benefits. Approved scheduled-service marketing shares are effective-dated: Audrey 100% in 2025; Brady Price 100% throughout 2025 and 2026. Starting January 1, 2027, Audrey is 20% and Brady Price is 50%. Audrey’s 2026 share remains unconfirmed. Do not apply the 2027 shares retrospectively. Apply each share to supported employer payroll components. These are marketing-purpose shares, not SLE/Northwestern allocation percentages. Company splits and other inclusions/exclusions remain undecided. Missing employer-cost components must be identified, not guessed. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
+Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include allocated employer payroll cost where available: wages, employer taxes, and benefits. Approved scheduled-service marketing shares are effective-dated: Audrey 100% in 2025 and 20% from January 1, 2026 onward. Brady Price 100% throughout 2025 and 2026, then 50% from January 1, 2027 onward. Do not apply Brady’s 2027 share retrospectively. Apply each share to supported employer payroll components. These are marketing-purpose shares, not SLE/Northwestern allocation percentages. Company splits and other inclusions/exclusions remain undecided. Missing employer-cost components must be identified, not guessed. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
 
 ## Source inventory checked in code on November 2
 
@@ -54,7 +54,7 @@ Revenue from Jacob is grouped by travel month; acquisition uses booking month. L
 
 ## Remaining decisions
 
-- Remaining scheduled-service cost inclusions, Audrey’s 2026 marketing share, and allocations between companies.
+- Remaining scheduled-service cost inclusions and allocations between companies.
 - Accounting/platform period reconciliation and how provisional results are shown.
 - Metric targets after agreeing the cost basis.
 
@@ -74,4 +74,4 @@ Read-only audit covers legal entities `salt_lake_express` and `nwsbw_llc`. Evide
 
 Proposed rule hierarchy: exact company/account/vendor match for clear costs; approved campaign-ID mapping and reconciled period for mixed ad costs; effective-dated person/company allocation for payroll; transaction-specific reviewed exceptions for ambiguous costs. Memo is evidence only. Keep unresolved spend visible and avoid declaring final CAC while material items or cost components are unresolved.
 
-Confirmed November 2: Audrey 100% during 2025; Brady Price 100% throughout 2025 and 2026. Audrey 20% / Brady Price 50% starts January 1, 2027. The November 2026 start suggestion was not accepted. Audrey’s 2026 percentage remains unconfirmed; do not infer it from the other years. Cross-company payroll split and pooled benefits allocation still need evidence or explicit decisions.
+Final payroll clarification November 2: Audrey is 100% in 2025, 20% in 2026, and 20% from January 1, 2027 onward. Brady Price is 100% in 2025 and 2026, then 50% from January 1, 2027 onward. Cross-company payroll split and pooled benefits allocation still need evidence or explicit decisions.
