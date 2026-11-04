@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  Images,
   GitBranch,
   CheckSquare,
   CalendarDays,
@@ -36,6 +37,11 @@ export function IconSidebar({ onToggleChat, isChatOpen }: IconSidebarProps) {
   const topItems: SidebarItem[] = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/" },
     { icon: GitBranch, label: "Workflows", href: "/workflows" },
+    {
+      icon: Images,
+      label: "Creative Asset Triage",
+      href: "/workflows/creative-assets",
+    },
     { icon: CheckSquare, label: "Action Items", href: "/action-items" },
     { icon: CalendarDays, label: "Calendar", href: "/calendar" },
   ];
@@ -90,7 +96,10 @@ export function IconSidebar({ onToggleChat, isChatOpen }: IconSidebarProps) {
           />
         ))}
         {process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA && (
-          <span className="mt-1 text-[8px] text-muted-foreground/40 font-mono select-all" title={`Build: ${process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA}`}>
+          <span
+            className="mt-1 text-[8px] text-muted-foreground/40 font-mono select-all"
+            title={`Build: ${process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA}`}
+          >
             {process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA.slice(0, 7)}
           </span>
         )}

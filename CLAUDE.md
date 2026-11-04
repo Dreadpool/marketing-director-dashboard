@@ -29,6 +29,10 @@ Built first for Salt Lake Express (SLE) marketing operations. Designed to suppor
 
 ## Environment Variables
 
+- `DASHBOARD_PASSWORD_HASH` -- scrypt salt:hex digest for the shared dashboard password
+- `DASHBOARD_SESSION_SECRET` -- independent random session signing secret
+- `GOOGLE_DRIVE_CREDENTIALS_JSON` -- dedicated authorized_user JSON with Drive read-only scope (server only)
+
 - `GOOGLE_APPLICATION_CREDENTIALS` -- Path to BigQuery service account JSON (local dev)
 - `GOOGLE_CREDENTIALS_JSON` -- Inline service account JSON string (deployment, e.g. Vercel)
 - `BIGQUERY_PROJECT_ID` -- GCP project ID (default: `jovial-root-443516-a7`)
@@ -52,6 +56,8 @@ Built first for Salt Lake Express (SLE) marketing operations. Designed to suppor
 ## Roadmap
 
 ### Completed
+
+- [x] 2026-11-04: Creative Asset Triage: manual Drive import, four persistent statuses, original previews, bulk actions and undo. Global shared-password gate. Existing pipeline retained as Creative Ideation. See `docs/solutions/2026-11-04-creative-asset-triage.md` for operation and deployment.
 
 - [x] 2026-11-02: Hiring reports link the Indeed spreadsheet and show verified missing tabs, empty tabs, missing columns, or read failures directly in the email. Live sheet stops at `09-2026`; October and November tabs are absent.
 

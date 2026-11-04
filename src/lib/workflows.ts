@@ -14,13 +14,23 @@ export interface Workflow {
 
 export const workflows: Workflow[] = [
   {
-    slug: "creative-pipeline",
-    title: "Creative Pipeline",
-    description:
-      "Autoresearch loop for Meta static ads. Agent generates 12 concept briefs per cycle from accumulated outcomes + industry priors. Review and push to Meta from here.",
-    icon: "palette",
+    slug: "creative-assets",
+    title: "Creative Asset Triage",
+    description: "Review photos and videos from Drive. New, Rejected, Saved, Used. Update when you’re ready.",
+    icon: "image",
     status: "active",
-    cadence: { frequency: "monthly", dueRule: { type: "day-of-month", day: 1 } },
+    cadence: { frequency: "on-demand", dueRule: { type: "on-demand" } },
+    dataSources: [],
+    steps: [{ id: "assets", label: "Review assets", description: "Review and organize Drive assets", type: "view" }],
+  },
+  {
+    slug: "creative-pipeline",
+    title: "Creative Ideation",
+    description:
+      "Unfinished workspace for paid-ad concepts and briefs. Kept separate from asset triage.",
+    icon: "palette",
+    status: "coming-soon",
+    cadence: { frequency: "on-demand", dueRule: { type: "on-demand" } },
     dataSources: ["meta_ads"],
     steps: [
       {

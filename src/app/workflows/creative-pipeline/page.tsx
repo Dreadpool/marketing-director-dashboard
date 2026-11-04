@@ -24,7 +24,7 @@ export default async function CreativePipelineIndex() {
   return (
     <div className="max-w-5xl mx-auto px-6 py-10">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-white">Creative Pipeline</h1>
+        <h1 className="text-2xl font-bold text-white">Creative Ideation</h1>
         <p className="text-sm text-slate-400 mt-1">
           Autoresearch loop. Agent-generated briefs, manual ship to Meta, automated outcome tracking.
         </p>

@@ -204,3 +204,36 @@ export const interviewArtifacts = pgTable("interview_artifacts", {
   reliabilityNotes: jsonb("reliability_notes"),
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
 });
+
+// Creative asset triage is independent of paid-ad ideation/briefs.
+export const creativeAssetSources = pgTable("creative_asset_sources", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  brand: varchar("brand", { length: 3 }).notNull(),
+  resourceKey: text("resource_key"),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  lockToken: text("lock_token"),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+export const creativeAssets = pgTable("creative_assets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sourceId: text("source_id").notNull().references(() => creativeAssetSources.id),
+  folderName: text("folder_name").notNull(),
+  brand: varchar("brand", { length: 3 }).notNull(),
+  status: varchar("status", { length: 10 }).default("New").notNull(),
+  revision: integer("revision").default(0).notNull(),
+  unavailable: boolean("unavailable").default(false).notNull(),
+  resourceKey: text("resource_key"),
+  modifiedTime: timestamp("modified_time", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+export const dashboardLoginAttempts = pgTable("dashboard_login_attempts", {
+  id: text("id").primaryKey(),
+  attempts: integer("attempts").default(0).notNull(),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).defaultNow().notNull(),
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { IconSidebar } from "./icon-sidebar";
 import { ChatPanel } from "./chat-panel";
@@ -13,16 +14,17 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const [isChatOpen, setIsChatOpen] = useState(false);
 
+  const pathname = usePathname();
+  if (pathname === "/login" || pathname.startsWith("/interview/"))
+    return <>{children}</>;
+
   return (
     <div className="flex h-full">
       <IconSidebar
         onToggleChat={() => setIsChatOpen((prev) => !prev)}
         isChatOpen={isChatOpen}
       />
-      <ChatPanel
-        isOpen={isChatOpen}
-        onClose={() => setIsChatOpen(false)}
-      />
+      <ChatPanel isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
         <ScrollArea className="flex-1">
