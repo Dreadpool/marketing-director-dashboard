@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   CheckSquare,
+  Copy,
   ImageIcon,
   Loader2,
   Play,
@@ -134,6 +135,35 @@ export function AssetLibrary() {
   );
   const current = assets.find((a) => a.id === queue[cursor]);
   const clearSelection = () => setSelected(new Set());
+  async function copyForChatGPT() {
+    const chosen = assets.filter((asset) => selected.has(asset.id));
+    const text = [
+      "Let’s work on these creative assets for social media.",
+      "Review the originals if you can access them, then help me develop angles, hooks, and edit ideas. If you cannot inspect the footage, tell me before making suggestions about its contents.",
+      ...chosen.map((asset, index) =>
+        [
+          `${index + 1}. ${asset.name}`,
+          `Brand: ${asset.brand} | Status: ${asset.status}`,
+          `Folder: ${asset.folderName}`,
+          `Drive file ID: ${asset.id}`,
+          `Original: ${originalUrl(asset)}`,
+          ...(asset.unavailable
+            ? ["Currently unavailable in the library."]
+            : []),
+        ].join("\n"),
+      ),
+    ].join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(
+        `Copied ${chosen.length} ${chosen.length === 1 ? "asset" : "assets"}. Paste into ChatGPT and tell it what you want to make.`,
+      );
+    } catch {
+      setError(
+        "Couldn’t copy to the clipboard. Allow clipboard access in your browser and try again.",
+      );
+    }
+  }
   const save = useCallback(
     async (changes: StatusChange[], isUndo = false) => {
       if (saving || !changes.length) return false;
@@ -439,6 +469,14 @@ export function AssetLibrary() {
               {selected.size} selected
             </Button>
             <div className="ml-auto flex flex-wrap gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void copyForChatGPT()}
+              >
+                <Copy className="size-3" />
+                Copy for ChatGPT
+              </Button>
               {statusButtons([...selected])}
             </div>
           </>
