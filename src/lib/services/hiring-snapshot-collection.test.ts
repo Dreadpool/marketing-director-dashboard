@@ -215,6 +215,25 @@ describe("Indeed source parsing", () => {
       '"08-2026" is missing columns: Job Type, Job status',
     );
   });
+  it.each([
+    ["City", "City", "REX", "", "SLC", "Salt Lake City"],
+    ["Location Code", "City", "REX", "", "SLC", "Salt Lake City"],
+    ["City", "Location Code", "", "REX", "Salt Lake City", "SLC"],
+  ])("uses the full city when present and keeps code-only markets (%s, %s)", async (
+    first, second, rexFirst, rexSecond, slcFirst, slcSecond,
+  ) => {
+    harness.values = [
+      [first, second, "Source", "Job Type", "Job status", "State/Region", "Company name",
+        "Spend", "Impressions", "Clicks", "Apply starts", "Applies"],
+      [rexFirst, rexSecond, "Indeed", "Driver"],
+      [slcFirst, slcSecond, "Indeed", "Driver", "Closed", "Utah", "SLE", "$597.66", "1562", "159", "33", "28"],
+    ];
+    const { rows } = await __hiringAdsSnapshotTest.fetchIndeedRows(period);
+    expect(rows.map(({ market, spend }) => [market, spend])).toEqual([
+      ["REX", null], ["Salt Lake City, UT", 597.66],
+    ]);
+  });
+
   it("keeps source labels, unknown status, blank city, and rows past 200 without merging Google markets", async () => {
     harness.values = [
       [
