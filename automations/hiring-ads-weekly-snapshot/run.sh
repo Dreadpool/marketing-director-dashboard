@@ -24,6 +24,10 @@ if [[ -f ".env.local" ]]; then
   set +a
 fi
 
+# This job reads Ads with the local marketing reader. The dashboard default is for BigQuery.
+unset GOOGLE_CREDENTIALS_JSON
+export GOOGLE_APPLICATION_CREDENTIALS="/Users/brady/credentials/local-marketing-reader.json"
+
 if [[ ! -x "${TSX_BIN}" ]]; then
   echo "Missing tsx runner at ${TSX_BIN}" >&2
   exit 1

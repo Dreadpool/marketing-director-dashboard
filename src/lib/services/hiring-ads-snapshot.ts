@@ -815,7 +815,13 @@ async function fetchIndeedRows(period: DateRange): Promise<{
       };
     }
 
-    const headers = new Map(headerRow.map((value, index) => [value.toLowerCase(), index]));
+    const names = headerRow.map((value) => value.trim().toLowerCase());
+    const headers = new Map(names.map((name, index) => [name, index]));
+    // November labels both the location code and the later full city name "City".
+    const firstCity = names.indexOf("city");
+    if (!headers.has("location code") && firstCity >= 0 && firstCity !== headers.get("city")) {
+      headers.set("location code", firstCity);
+    }
     const missingHeaders = INDEED_REQUIRED_HEADERS.filter((header) => !headers.has(header.toLowerCase()));
     if (missingHeaders.length > 0) {
       return {
@@ -834,7 +840,7 @@ async function fetchIndeedRows(period: DateRange): Promise<{
       const source = sheetCell(row, headers, "Source").trim();
       const jobType = sheetCell(row, headers, "Job Type");
       const job = sheetCell(row, headers, "Job");
-      const city = sheetCell(row, headers, "City");
+      const city = sheetCell(row, headers, "City").trim() || sheetCell(row, headers, "Location Code");
       const state = sheetCell(row, headers, "State/Region");
       const market = cityMarket(city, state);
       if (source.toLowerCase() !== "indeed") return [];
