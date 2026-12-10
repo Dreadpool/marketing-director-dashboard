@@ -4,9 +4,9 @@ Status: alignment in progress. No implementation or deployment authorized by thi
 
 ## Direction from Brady
 
-Make the Marketing Director Dashboard homepage the automated scorecard. Link to it from the EOS meeting agenda; keep one calculation owner. Four measures: new customers, blended acquisition cost, search clicks versus last year, and revenue growth using Jacob's existing logic. Keep model APIs out of the app.
+Make the Marketing Director Dashboard homepage the automated scorecard. Link to it from the EOS meeting agenda; keep one calculation owner. Four measures: new customers, combined SLE + Northwestern acquisition cost, search clicks versus last year, and revenue growth using Jacob's existing logic. Latest interaction and ownership decisions are specified at the end of this document. Keep model APIs out of the app.
 
-Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include allocated employer payroll cost where available: wages, employer taxes, and benefits. Approved scheduled-service marketing shares are effective-dated: Audrey 100% in 2025 and 20% from January 1, 2026 onward. Brady Price 100% throughout 2025 and 2026, then 50% from January 1, 2027 onward. Do not apply Brady’s 2027 share retrospectively. Apply each share to supported employer payroll components. These are marketing-purpose shares, not SLE/Northwestern allocation percentages. Company splits and other inclusions/exclusions remain undecided. Missing employer-cost components must be identified, not guessed. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
+Use actual spend, not Chet's budget timing. Exclude Indeed and charter Google/Meta spend. Include allocated employer payroll cost where available: wages, employer taxes, and benefits. Approved scheduled-service marketing shares are effective-dated: Audrey 100% in 2025 and 20% from January 1, 2026 onward. Brady Price 100% throughout 2025 and 2026, then 50% from January 1, 2027 onward. Do not apply Brady’s 2027 share retrospectively. Apply each share to supported employer payroll components. These are marketing-purpose shares, not SLE/Northwestern allocation percentages. No per-company CAC will be calculated; combined costs use both legal entities. Account-based inclusion rules are recorded below. Missing employer-cost components must be identified, not guessed. Do not assume a percentage or reuse the historical $15 target without validating the revised cost basis.
 
 ## Source inventory checked in code on November 2
 
@@ -54,7 +54,7 @@ Revenue from Jacob is grouped by travel month; acquisition uses booking month. L
 
 ## Remaining decisions
 
-- Remaining scheduled-service cost inclusions and allocations between companies.
+- Validate historical coverage and the agreed account-based inclusion rules; no company CAC allocation is needed.
 - Accounting/platform period reconciliation and how provisional results are shown.
 - Metric targets after agreeing the cost basis.
 
@@ -103,3 +103,33 @@ Official documentation confirms that Manager visibility follows direct/indirect 
 - Audit log: https://support.ramp.com/ramp-audit-log/ — Plus, Administrators/Owners; recorded events identify an actor, but not every action is tracked. This does not establish who posted or coded any of the specific QuickBooks rows.
 
 Recommendation, not a newly approved cost rule: keep excluding verified charter/hiring campaigns by ID; October charter delivery is $967.11 (4.36% of all platform delivery) and requires no ambiguous vendor classification. Review shared nonmedia costs separately rather than expanding a scheduled-service CAC numerator to all charter marketing.
+
+
+### Account-based scope clarification — November 2
+
+Brady confirmed that the $500 Utah Tech University entry is a scheduled-service partnership and belongs in included marketing costs. This supersedes its pending status above; only Love at First Bite $46.64 and Speedy CPS $258.43 remain unidentified under that earlier vendor-review approach. No underlying QuickBooks coding was changed.
+
+Brady wants sustainable account-based inclusion rather than monthly purchase-by-purchase classification. He is considering accepting mixed charter overhead until a dedicated charter advertising account is introduced. This is direction for simplification, not approval to include hiring, double-count platform charges, or change the chart of accounts.
+
+Live warehouse inspection of both legal entities (`company` = `salt_lake_express` / `nwsbw_llc`) found posted advertising accounts 65010 Advertising, 65011 Brand Advertising, 65012 Targeted Advertising, 65013 Promotional Advertising, 65015 Hiring Expenses and 65017 Sales Collateral. Related SLE accounts include 61216 Marketing Payroll and 66745 Promotional Travel. This inventory covers accounts with journal activity in the imported history, not unused/hidden chart-of-accounts options. The imported schema contains account number/name, payee/name, memo, transaction identifiers, amounts, source file and load timestamp; it has no class, department, purchaser or approver fields.
+
+Ramp's official accounting overview confirms that integrated GL categories come from the accounting provider and can be hidden in Ramp; memos sync separately. https://support.ramp.com/overview-of-ramp-accounting
+
+Accepted after Brady’s “sounds good”: include the five non-hiring advertising accounts by default, net of credits; replace Google/Meta ledger charges with eligible campaign delivery; retain agreed payroll allocations and existing explicit nonmarketing exclusions. Accept unidentified shared overhead without a recurring vendor approval queue. A future charter subaccount can make nonmedia separation automatic. Promotional Travel is a separate scope decision, not silently included.
+
+
+## Agreed ownership and interaction — latest November 2 decisions
+
+The meeting application is named **EOS Marketing Workspace**. Its home page will expose **Refresh scorecard**. Refresh is manual only: no scorecard cron, scheduled refresh, or automatic refresh on page load. Opening the page displays the last successful saved result and its update time. Existing source-data ingestion pipelines continue independently; pressing Refresh cannot make an upstream QuickBooks import newer than it is.
+
+Marketing Director Dashboard owns one server-side scorecard calculation and persistence service. EOS Marketing Workspace invokes that service through its authenticated backend; source credentials and financial rules stay in the dashboard. Keep the detailed scorecard and drilldowns in the dashboard, linked from EOS. No duplicate calculation code or model API calls.
+
+**CAC is combined SLE + Northwestern only.** Sum included costs across both legal entities (respecting booked credits and allocations) and divide by the sum of new-to-company purchasing relationships. Do not implement individual-company CAC or require a new cross-company cost allocation rule. Brady expects QB already handles entity allocations; combined reporting avoids making an unsupported company CAC assumption. Company-specific acquisition, revenue and search views can remain where useful, but CAC must not silently change scope with a company filter.
+
+- Dashboard: company-aware first-purchaser counts, included Google/Meta campaign delivery, QuickBooks nonmedia net cost without duplicate platform charges, agreed effective-dated payroll shares, combined CAC, whole-property Search Console clicks, YoY comparisons and trends. Consume Jacob's revenue calculations. Persist source freshness/coverage alongside results; a failed refresh preserves the last successful result and shows the failure rather than returning zeros.
+- EOS Marketing Workspace: calendar embed, agendas, Rocks, issues, to-dos, decisions and meeting history; home-page refresh control and scorecard link. No financial formulas.
+- External systems: existing TDS/QuickBooks warehouse ingestion and Jacob's report production. Google Calendar owns recurring responsibility/meeting schedules. No new external scorecard automation.
+
+Place relevant source links inline with each measure, especially separate SLE and Northwestern Search Console performance links for page-level investigation. Link the selected reporting period and Pages view when supported and verified. Use the same verified property as the metric's API query; do not infer a domain property from a URL-prefix property. Individual company paid-media performance remains in the ad-platform reviews.
+
+Account-based inclusion and manual refresh are approved directions. QuickBooks/Ramp account restructuring is not a build dependency. The $500 Utah Tech partnership is included. Shared nonmedia overhead is accepted within the agreed included accounts without a monthly vendor approval queue. Historical comparisons still need honest coverage handling, including missing Northwestern 2025 costs.
