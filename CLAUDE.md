@@ -264,27 +264,10 @@ TDS changed how records are stored. Three distinct eras in the data:
 9. When a split-payment order is canceled, how is the refund allocated across payment methods?
 10. What are "Customer Account Credit" and "Corporate Account" payment types? Does corporate cash eventually arrive via invoice?
 
-### Known Code Issues (from 2026-04-02 audit)
-
-1. `metrics-calculator.ts:233` -- Customer segmentation uses `row.total_sale` instead of `row.revenue_after_cancellations`. New/returning revenue ignores cancels.
-2. `getCancelsByPaymentCategory` uses `ABS()` on cancel fields but `getCancelAmounts` does not. If cancel amounts are negative, `revenue_after_cancellations` is inflated.
-3. Unique customers count includes rebook rows but gross bookings excludes them. Denominator mismatch for `revenue_per_customer` and `orders_per_customer`.
-4. `revenue_variance` data quality check compares payment slot sums to `revenue_after_cancellations` (net) instead of `total_sale` (gross). Will always show variance equal to total cancels.
 
 ### Ad Hoc BigQuery Queries
 
-To run ad hoc queries against BigQuery from this project:
-```bash
-GOOGLE_APPLICATION_CREDENTIALS="/Users/brady/credentials/sle-jacob-bq-readonly-service-account.json" npx tsx -e "
-const { BigQuery } = require('@google-cloud/bigquery');
-const bq = new BigQuery({ projectId: 'jovial-root-443516-a7' });
-async function main() {
-  const [rows] = await bq.query({ query: \`SELECT ... FROM \\\`jovial-root-443516-a7.tds_sales.sales_orders\\\` LIMIT 10\` });
-  for (const r of rows) console.log(JSON.stringify(r));
-}
-main().catch(console.error);
-"
-```
+Use the `bigquery` skill (`~/workspace/sle/bigquery/README.md`) for ad hoc queries.
 
 ## Working notes
 
