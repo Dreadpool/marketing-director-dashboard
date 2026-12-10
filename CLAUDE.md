@@ -55,6 +55,10 @@ Marketing data retrieval and review workspace for Salt Lake Express. Select a pe
 - [x] 2026-11-02: Data-only workflows. Saved month results open automatically; explicit updates retrieve from source. Removed model report/evaluation calls, AI interviews/drafting, creative sniff check, chat panel, SDK and app AI credentials. Existing data preserved. New interview invitations closed.
 
 - [x] 2026-11-02: Home opens Workflows. Removed the duplicate calendar UI and route-performance homepage. The header links to Jacob’s dashboard; Google Calendar owns the responsibility schedule.
+
+- [x] 2026-11-02: Hiring reports link the Indeed spreadsheet and show verified missing tabs, empty tabs, missing columns, or read failures directly in the email. Live sheet stops at `09-2026`; October and November tabs are absent.
+
+- [x] 2026-09-07: Weekly hiring snapshot uses Google ad-group IDs, separates campaign radius from location interests, checks approved shop circles, and reconciles totals before sending. Indeed stays monthly and separate. Contract and verification: `automations/hiring-ads-weekly-snapshot/AUTOMATION.md`, `docs/solutions/2026-09-07-hiring-snapshot-validation.md`.
 - [x] Shared metric schema (types, transformers, normalized interfaces)
 - [x] BigQuery data service + dashboard KPI wiring
 - [x] Data source status page (`/settings/data-sources`)

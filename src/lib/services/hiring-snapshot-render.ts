@@ -1,3 +1,4 @@
+import { INDEED_HIRING_SPEND_SHEET_URL } from "./hiring-ads-snapshot";
 import type {
   HiringAdSnapshot,
   HiringPlatformRow,
@@ -89,7 +90,7 @@ function indeedSummary(snapshot: HiringAdSnapshot) {
   const notice = !source || source.status === "skipped"
     ? "Preview only: no live Indeed data fetched."
     : source.status === "error"
-      ? `The ${monthLabel(snapshot)} sheet could not be read. Indeed results and job status are unavailable. See the full report for details.`
+      ? source.issue ?? `The ${monthLabel(snapshot)} sheet could not be read. Indeed results and job status are unavailable. See the full report for details.`
       : !rows.length
         ? "No driver jobs are listed in this month's Indeed sheet."
         : !hasMetrics
@@ -110,7 +111,7 @@ function indeedEmail(snapshot: HiringAdSnapshot): string {
   const cells = (label: string, spend: number | null, applications: number | null, clicks: number | null) =>
     [`<strong>${esc(label)}</strong><div style="${small}">${esc(count(clicks))} clicks</div>`, esc(money(spend)), esc(count(applications)), esc(cpa(spend, applications))];
   return `<h2 style="font-size:17px;margin:26px 0 6px;">Indeed</h2>
-    <p style="${small}margin:0 0 20px;">${esc(monthLabel(snapshot))}${summary.modified ? ` &middot; Sheet updated ${esc(summary.modified)}` : " &middot; Sheet update date unavailable"}</p>
+    <p style="${small}margin:0 0 20px;">${esc(monthLabel(snapshot))} &middot; <a href="${esc(INDEED_HIRING_SPEND_SHEET_URL)}" style="color:#1e6fad;">Open Indeed spreadsheet</a>${summary.modified ? ` &middot; Sheet updated ${esc(summary.modified)}` : " &middot; Sheet update date unavailable"}</p>
     ${summary.statuses.map((line) => `<p style="font-size:13px;line-height:1.6;margin:0 0 16px;">${esc(line)}</p>`).join("")}
     ${summary.notice ? `<p style="font-size:13px;line-height:1.6;">${esc(summary.notice)}</p>` : ""}
     ${summary.hasMetrics ? emailTable(["Location", "Spend", "Applications", "Cost per application"], [
@@ -120,8 +121,7 @@ function indeedEmail(snapshot: HiringAdSnapshot): string {
       })),
       { cells: cells("Total", total("spend"), total("applications"), total("clicks")), detail: "" },
     ], undefined, true) : ""}
-    ${summary.freshness ? `<p style="${small}">${esc(summary.freshness)}</p>` : ""}
-    <p style="${small}margin:18px 0 0;">Open jobs do not confirm that paid ads are running.</p>`;
+    ${summary.freshness ? `<p style="${small}">${esc(summary.freshness)}</p>` : ""}`;
 }
 
 function sourceNote(snapshot: HiringAdSnapshot, source: string): string {
@@ -142,9 +142,6 @@ function checks(snapshot: HiringAdSnapshot): string[] {
       .map((f) => `${f.source}: ${f.message ?? f.status}`),
   ];
 }
-
-const limits =
-  "On means both the campaign and ad-group switches are enabled, not guaranteed delivery. Coverage is the campaign's current geography; ad-group location interests can further restrict matching but do not define physical boundaries. Current settings do not describe last week's targeting. Spend belongs to the ad-group ID, not measured city residents, and includes groups now paused. Google applications and cost per application are not tracked. Indeed uses a separate monthly sheet. All checks are fixed rules, not AI analysis or a complete audit of ad copy and targeting.";
 
 export function snapshotEmail(snapshot: HiringAdSnapshot): string {
   const google = googleRows(snapshot);
@@ -170,8 +167,8 @@ export function snapshotEmail(snapshot: HiringAdSnapshot): string {
     </div>
     <div style="padding:20px;">
       <h2 style="font-size:17px;margin:0 0 6px;">Google Ads</h2>
-      <p style="${small}margin:0 0 6px;">Weekly spend: <strong style="color:#0f172a;">${esc(weeklySpend)}</strong> &middot; ${google.length} ad groups</p>
-      <p style="${small}margin:0 0 16px;">Ads now: checked ${esc(checkedAt(snapshot))}. On means enabled, not guaranteed to be showing.</p>
+      <p style="${small}margin:0 0 6px;">Weekly spend: <strong style="color:#0f172a;">${esc(weeklySpend)}</strong></p>
+      <p style="${small}margin:0 0 16px;">Ads now: checked ${esc(checkedAt(snapshot))}.</p>
       ${sourceNote(snapshot, "Google Ads") ? `<p style="${small}">${esc(sourceNote(snapshot, "Google Ads"))}</p>` : ""}
       ${emailTable(
         [
@@ -187,15 +184,13 @@ export function snapshotEmail(snapshot: HiringAdSnapshot): string {
             esc(money(r.spend)),
             esc(count(r.clicks)),
           ],
-          detail: `Last week: ${esc(count(r.impressions))} impressions &middot; ${esc(r.clicks === null || r.spend === null ? "Unavailable" : r.clicks ? money(ratio(r.spend, r.clicks)) : "N/A")} per click.${r.google?.currentState === "Enabled" ? `<div>Campaign coverage now: ${esc(r.google.campaignTargets.join("; ") || "No positive locations")}</div>` : ""}`,
+          detail: `Last week: ${esc(count(r.impressions))} impressions${r.spend === 0 ? "" : ` &middot; ${esc(r.clicks === null || r.spend === null ? "Unavailable" : r.clicks ? money(ratio(r.spend, r.clicks)) : "N/A")} per click`}.${r.google?.currentState === "Enabled" ? `<div>${esc(r.google.campaignTargets.join("; ") || "No positive locations")}</div>` : ""}`,
         })),
         [30, 24, 26, 20],
       )}
       <p style="${small}">Google month to date (${esc(snapshot.mtdReportPeriodLabel)}, includes today, partial): ${esc(sourceNote(snapshot, "Google Ads MTD") ? "Unavailable" : money(sum(snapshot.mtdRows.filter((r) => r.platform === "Google Ads"))))}. ${google.filter((r) => mtd.has(r.sourceIds[0])).length ? "Per-group monthly totals are in the full report." : ""}</p>
-      <p style="${small}">Paused markets share their parent campaign\'s coverage. Check that coverage before turning them on. New ad groups appear automatically; shop coverage approval is separate.</p>
       ${issues.length ? `<h2 style="font-size:16px;margin:24px 0 8px;">Configuration checks</h2>${issues.map((issue) => `<p style="font-size:13px;color:#92400e;line-height:1.5;">${esc(issue)}</p>`).join("")}` : ""}
       ${indeedEmail(snapshot)}
-      <p style="${small}margin-top:24px;">${esc(limits)}</p>
       ${reportUrl ? `<a href="${esc(reportUrl)}" style="display:inline-block;background:#1e6fad;color:white;padding:12px 16px;text-decoration:none;border-radius:6px;">Open full report</a>` : `<p style="${small}">The full HTML report is attached in this dry run.</p>`}
     </div>
   </div>`;
@@ -214,6 +209,7 @@ export function snapshotText(snapshot: HiringAdSnapshot): string {
     ),
     "",
     `Indeed monthly sheet: ${monthLabel(snapshot)}`,
+    `Open Indeed spreadsheet: ${INDEED_HIRING_SPEND_SHEET_URL}`,
     ...indeed.statuses,
     ...(indeed.modified ? [`Sheet updated ${indeed.modified}`] : []),
     ...(indeed.notice ? [indeed.notice] : []),
@@ -222,11 +218,9 @@ export function snapshotText(snapshot: HiringAdSnapshot): string {
         `${r.market} / ${r.company}: spend ${money(r.spend)}, clicks ${count(r.clicks)}, applications ${count(r.applications)}, cost per application ${r.applications === null || r.spend === null ? "Unavailable" : r.applications ? money(ratio(r.spend, r.applications)) : "N/A"}.`,
     ),
     ...(indeed.rows.length ? [] : ["Indeed spend: Unavailable"]),
-    "Open jobs do not confirm that paid ads are running.",
     "",
     ...checks(snapshot),
     "",
-    limits,
     snapshot.reportUrl?.startsWith("https://")
       ? `Open full report: ${snapshot.reportUrl}`
       : "The full HTML report is attached.",
